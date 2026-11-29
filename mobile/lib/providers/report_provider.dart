@@ -145,6 +145,9 @@ class ReportProvider extends ChangeNotifier {
       }
       _report = fetched;
       _isDemoMode = false;
+    } on UnauthorizedException catch (e) {
+      _isDemoMode = false;
+      _errorMessage = e.message;
     } catch (e) {
       // Fallback ke ringkasan demo saat server backend belum berjalan
       _report = _buildDemoReport();

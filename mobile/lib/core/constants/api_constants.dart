@@ -5,8 +5,8 @@ class ApiConstants {
   ApiConstants._();
 
   /// Otomatis menyesuaikan host:
-  /// - Web / Desktop: http://127.0.0.1:8000/api
-  /// - Android Emulator: http://10.0.2.2:8000/api
+  /// - Web / Desktop: http://127.0.0.1:8000/api/v1
+  /// - Android Emulator: http://10.0.2.2:8000/api/v1
   static String get baseUrl {
     if (kIsWeb) {
       return 'http://127.0.0.1:8000/api/v1';
@@ -17,7 +17,18 @@ class ApiConstants {
     return 'http://127.0.0.1:8000/api/v1';
   }
 
+  // Auth
+  static String get login => '$baseUrl/auth/login';
+  static String get logout => '$baseUrl/auth/logout';
+  static String get me => '$baseUrl/auth/me';
+
+  // Catalog
   static String get products => '$baseUrl/products';
+  static String get categories => '$baseUrl/categories';
+
+  // Transactions
   static String get transactions => '$baseUrl/transactions';
-  static String get reports => '$baseUrl/reports';
+
+  // Reports
+  static String get reports => '$baseUrl/reports/daily';
 }

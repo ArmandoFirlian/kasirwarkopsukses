@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/responsive_layout.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/pos_provider.dart';
 import '../pos/screens/pos_screen.dart';
 import '../products/screens/product_management_screen.dart';
 import '../reports/screens/daily_report_screen.dart';
 
-/// Kerangka navigasi utama yang menyesuaikan BottomBar (portrait) dan Rail (landscape).
+/// Kerangka navigasi utama yang menyesuaikan BottomBar (portrait) dan Rail (landscape),
+/// serta membatasi akses tab sesuai peran pengguna (`admin` vs `kasir`).
 class PosShellScreen extends StatefulWidget {
   const PosShellScreen({super.key});
 
@@ -17,96 +21,202 @@ class PosShellScreen extends StatefulWidget {
 class _PosShellScreenState extends State<PosShellScreen> {
   int _selectedIndex = 0;
 
-  static const List<Widget> _pages = [
-    PosScreen(),
-    ProductManagementScreen(),
-    DailyReportScreen(),
-  ];
-
   void _onTabSelected(int index) {
     setState(() => _selectedIndex = index);
   }
 
-  Widget _buildPortraitScaffold(Widget currentPage) {
-    return Scaffold(
-      appBar: _selectedIndex == 0
-          ? AppBar(
-              title: const Text('Warkop Sukses POS'),
-              backgroundColor: AppColors.surface,
-            )
-          : null,
-      body: currentPage,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _onTabSelected,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.point_of_sale_outlined),
-            selectedIcon: Icon(Icons.point_of_sale),
-            label: 'Kasir',
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar'),
+        content: const Text('Yakin ingin keluar dari sesi kasir ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Stok',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Laporan',
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Keluar'),
           ),
         ],
       ),
     );
+
+    if (confirmed != true || !context.mounted) return;
+    context.read<PosProvider>().clearCart();
+    await context.read<AuthProvider>().logout();
   }
 
-  Widget _buildLandscapeScaffold(Widget currentPage) {
+  Widget _buildPortraitScaffold({
+    required Widget currentPage,
+    required int selectedIndex,
+    required bool isAdmin,
+    required String roleLabel,
+  }) {
+    return Scaffold(
+      appBar: selectedIndex == 0
+          ? AppBar(
+              title: const Text('Warkop Sukses POS'),
+              backgroundColor: AppColors.surface,
+              actions: [
+                Chip(
+                  label: Text(
+                    roleLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  side: BorderSide.none,
+                  backgroundColor: AppColors.primaryLight,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.logout),
+                  tooltip: 'Keluar',
+                  onPressed: () => _confirmLogout(context),
+                ),
+              ],
+            )
+          : null,
+      body: currentPage,
+      bottomNavigationBar: isAdmin
+          ? NavigationBar(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: _onTabSelected,
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.point_of_sale_outlined),
+                  selectedIcon: Icon(Icons.point_of_sale),
+                  label: 'Kasir',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.inventory_2_outlined),
+                  selectedIcon: Icon(Icons.inventory_2),
+                  label: 'Stok',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.bar_chart_outlined),
+                  selectedIcon: Icon(Icons.bar_chart),
+                  label: 'Laporan',
+                ),
+              ],
+            )
+          : null,
+    );
+  }
+
+  Widget _buildLandscapeScaffold({
+    required Widget currentPage,
+    required int selectedIndex,
+    required bool isAdmin,
+  }) {
     return Scaffold(
       body: SafeArea(
         child: Row(
           children: [
-            NavigationRail(
-              backgroundColor: AppColors.slateRail,
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: _onTabSelected,
-              labelType: NavigationRailLabelType.all,
-              indicatorColor: AppColors.primary,
-              selectedIconTheme: const IconThemeData(color: Colors.white),
-              unselectedIconTheme: const IconThemeData(color: Colors.white70),
-              selectedLabelTextStyle: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-              unselectedLabelTextStyle: const TextStyle(
-                color: Colors.white60,
-                fontSize: 12,
-              ),
-              leading: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: CircleAvatar(
-                  backgroundColor: AppColors.primary,
-                  child: Icon(Icons.coffee, color: Colors.white),
+            if (isAdmin)
+              NavigationRail(
+                backgroundColor: AppColors.slateRail,
+                selectedIndex: selectedIndex,
+                onDestinationSelected: _onTabSelected,
+                labelType: NavigationRailLabelType.all,
+                indicatorColor: AppColors.primary,
+                selectedIconTheme: const IconThemeData(color: Colors.white),
+                unselectedIconTheme: const IconThemeData(color: Colors.white70),
+                selectedLabelTextStyle: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                unselectedLabelTextStyle: const TextStyle(
+                  color: Colors.white60,
+                  fontSize: 12,
+                ),
+                leading: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: CircleAvatar(
+                    backgroundColor: AppColors.primary,
+                    child: Icon(Icons.coffee, color: Colors.white),
+                  ),
+                ),
+                trailing: Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: IconButton(
+                        icon: const Icon(Icons.logout, color: Colors.white70),
+                        tooltip: 'Keluar',
+                        onPressed: () => _confirmLogout(context),
+                      ),
+                    ),
+                  ),
+                ),
+                destinations: const [
+                  NavigationRailDestination(
+                    icon: Icon(Icons.point_of_sale_outlined),
+                    selectedIcon: Icon(Icons.point_of_sale),
+                    label: Text('POS'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.inventory_2_outlined),
+                    selectedIcon: Icon(Icons.inventory_2),
+                    label: Text('Stok'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.bar_chart_outlined),
+                    selectedIcon: Icon(Icons.bar_chart),
+                    label: Text('Laporan'),
+                  ),
+                ],
+              )
+            else
+              Container(
+                width: 72,
+                color: AppColors.slateRail,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: AppColors.primary,
+                      child: Icon(Icons.coffee, color: Colors.white),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.point_of_sale,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'POS',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.logout, color: Colors.white70),
+                      tooltip: 'Keluar',
+                      onPressed: () => _confirmLogout(context),
+                    ),
+                  ],
                 ),
               ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.point_of_sale_outlined),
-                  selectedIcon: Icon(Icons.point_of_sale),
-                  label: Text('POS'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.inventory_2_outlined),
-                  selectedIcon: Icon(Icons.inventory_2),
-                  label: Text('Stok'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.bar_chart_outlined),
-                  selectedIcon: Icon(Icons.bar_chart),
-                  label: Text('Laporan'),
-                ),
-              ],
-            ),
             Expanded(child: currentPage),
           ],
         ),
@@ -116,10 +226,31 @@ class _PosShellScreenState extends State<PosShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentPage = _pages[_selectedIndex];
+    final auth = context.watch<AuthProvider>();
+    final isAdmin = auth.user?.isAdmin ?? false;
+    final roleLabel = isAdmin ? 'Admin' : 'Kasir';
+
+    final pages = <Widget>[
+      const PosScreen(),
+      if (isAdmin) const ProductManagementScreen(),
+      if (isAdmin) const DailyReportScreen(),
+    ];
+
+    final safeIndex = _selectedIndex < pages.length ? _selectedIndex : 0;
+    final currentPage = pages[safeIndex];
+
     return ResponsiveLayout(
-      portrait: _buildPortraitScaffold(currentPage),
-      landscape: _buildLandscapeScaffold(currentPage),
+      portrait: _buildPortraitScaffold(
+        currentPage: currentPage,
+        selectedIndex: safeIndex,
+        isAdmin: isAdmin,
+        roleLabel: roleLabel,
+      ),
+      landscape: _buildLandscapeScaffold(
+        currentPage: currentPage,
+        selectedIndex: safeIndex,
+        isAdmin: isAdmin,
+      ),
     );
   }
 }

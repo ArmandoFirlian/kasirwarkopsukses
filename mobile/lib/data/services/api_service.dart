@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/api_constants.dart';
@@ -8,16 +9,40 @@ import '../models/daily_report_model.dart';
 import '../models/product_model.dart';
 import '../models/transaction_model.dart';
 
+/// Exception khusus saat token tidak valid atau kedaluwarsa (HTTP 401).
+class UnauthorizedException implements Exception {
+  const UnauthorizedException([
+    this.message = 'Sesi berakhir, silakan masuk kembali',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Klien HTTP untuk berkomunikasi dengan REST API Laravel.
 class ApiService {
-  ApiService({http.Client? client}) : _client = client ?? http.Client();
+  ApiService({
+    http.Client? client,
+    String? Function()? tokenProvider,
+    VoidCallback? onUnauthorized,
+  }) : _client = client ?? http.Client(),
+       _tokenProvider = tokenProvider,
+       _onUnauthorized = onUnauthorized;
 
   final http.Client _client;
+  final String? Function()? _tokenProvider;
+  final VoidCallback? _onUnauthorized;
 
-  Map<String, String> get _headers => const {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json',
-  };
+  Map<String, String> get _headers {
+    final token = _tokenProvider?.call();
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
 
   Map<String, dynamic> _decodeBody(
     http.Response response, {
@@ -37,12 +62,19 @@ class ApiService {
     }
 
     final message = body['message'];
-    throw Exception(
-      message is String && message.isNotEmpty ? message : fallbackError,
-    );
+    final errorMsg = message is String && message.isNotEmpty
+        ? message
+        : fallbackError;
+
+    if (response.statusCode == 401) {
+      _onUnauthorized?.call();
+      throw UnauthorizedException(errorMsg);
+    }
+
+    throw Exception(errorMsg);
   }
 
-  /// Mengambil daftar produk dari `/api/products`.
+  /// Mengambil daftar produk dari `/api/v1/products`.
   Future<List<ProductModel>> fetchProducts() async {
     final response = await _client.get(
       Uri.parse(ApiConstants.products),
@@ -59,7 +91,7 @@ class ApiService {
         .toList();
   }
 
-  /// Menambahkan produk baru ke `/api/products`.
+  /// Menambahkan produk baru ke `/api/v1/products`.
   Future<ProductModel> createProduct(ProductModel product) async {
     final response = await _client.post(
       Uri.parse(ApiConstants.products),
@@ -89,7 +121,7 @@ class ApiService {
     return ProductModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  /// Menghapus produk berdasarkan [id].
+  /// Menghapus / menonaktifkan produk berdasarkan [id].
   Future<void> deleteProduct(int id) async {
     final response = await _client.delete(
       Uri.parse('${ApiConstants.products}/$id'),
@@ -102,7 +134,7 @@ class ApiService {
     );
   }
 
-  /// Mengambil daftar transaksi harian dari `/api/transactions`.
+  /// Mengambil daftar transaksi harian dari `/api/v1/transactions`.
   Future<List<TransactionModel>> fetchTransactions({String? date}) async {
     final baseUri = Uri.parse(ApiConstants.transactions);
     final uri = date != null
@@ -120,7 +152,7 @@ class ApiService {
         .toList();
   }
 
-  /// Membuat transaksi baru ke `/api/transactions`.
+  /// Membuat transaksi baru ke `/api/v1/transactions`.
   Future<TransactionModel> createTransaction({
     required List<CartItemModel> items,
     required int payAmount,
@@ -143,7 +175,7 @@ class ApiService {
     return TransactionModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  /// Mengambil ringkasan laporan harian dari `/api/reports`.
+  /// Mengambil ringkasan laporan harian dari `/api/v1/reports/daily`.
   Future<DailyReportModel> fetchDailyReport() async {
     final response = await _client.get(
       Uri.parse(ApiConstants.reports),

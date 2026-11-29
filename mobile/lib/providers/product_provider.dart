@@ -43,6 +43,9 @@ class ProductProvider extends ChangeNotifier {
     try {
       _products = await _apiService.fetchProducts();
       _isDemoMode = false;
+    } on UnauthorizedException catch (e) {
+      _isDemoMode = false;
+      _errorMessage = e.message;
     } catch (e) {
       // Fallback ke data demo agar tampilan POS tetap bisa di-preview tanpa server
       _products = List.of(_demoProducts);

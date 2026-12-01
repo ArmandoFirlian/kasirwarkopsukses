@@ -23,10 +23,14 @@ class TransactionDetailModel {
   factory TransactionDetailModel.fromJson(Map<String, dynamic> json) {
     final productJson = json['product'] as Map<String, dynamic>?;
     final productId = (json['product_id'] as num).toInt();
+    final directName = json['product_name'] as String?;
     return TransactionDetailModel(
-      id: json['id'] as int?,
+      id: (json['id'] as num?)?.toInt(),
       productId: productId,
-      productName: (productJson?['name'] as String?) ?? 'Produk #$productId',
+      productName:
+          (productJson?['name'] as String?) ??
+          directName ??
+          'Produk #$productId',
       quantity: (json['quantity'] as num).toInt(),
       price: (json['price'] as num).toInt(),
       subtotal: (json['subtotal'] as num).toInt(),
@@ -41,7 +45,7 @@ class TransactionDetailModel {
   final int subtotal;
 }
 
-/// Model hasil transaksi penjualan beserta daftar item yang dipesan.
+/// Model hasil transaksi penjualan & pesanan web beserta daftar itemnya.
 class TransactionModel {
   const TransactionModel({
     this.id,
@@ -50,6 +54,10 @@ class TransactionModel {
     required this.payAmount,
     required this.changeAmount,
     required this.paymentMethod,
+    this.source,
+    this.status,
+    this.orderCode,
+    this.customerName,
     this.createdAt,
     this.details = const [],
   });
@@ -59,7 +67,7 @@ class TransactionModel {
     final rawDetails = json['details'] as List<dynamic>? ?? const [];
 
     return TransactionModel(
-      id: json['id'] as int?,
+      id: (json['id'] as num?)?.toInt(),
       invoiceNumber: json['invoice_number'] as String,
       totalPrice: (json['total_price'] as num).toInt(),
       payAmount: (json['pay_amount'] as num).toInt(),
@@ -67,6 +75,10 @@ class TransactionModel {
       paymentMethod: methodStr == 'qris'
           ? PaymentMethod.qris
           : PaymentMethod.cash,
+      source: json['source'] as String?,
+      status: json['status'] as String?,
+      orderCode: json['order_code'] as String?,
+      customerName: json['customer_name'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)?.toLocal()
           : null,
@@ -84,6 +96,10 @@ class TransactionModel {
   final int payAmount;
   final int changeAmount;
   final PaymentMethod paymentMethod;
+  final String? source;
+  final String? status;
+  final String? orderCode;
+  final String? customerName;
   final DateTime? createdAt;
   final List<TransactionDetailModel> details;
 }

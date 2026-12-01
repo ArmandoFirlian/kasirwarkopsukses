@@ -6,6 +6,7 @@ import 'data/services/api_service.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/shell/pos_shell_screen.dart';
 import 'providers/auth_provider.dart';
+import 'providers/order_provider.dart';
 import 'providers/pos_provider.dart';
 import 'providers/product_provider.dart';
 import 'providers/report_provider.dart';
@@ -52,6 +53,9 @@ class _KasirWarkopAppState extends State<KasirWarkopApp> {
         ),
         ChangeNotifierProvider(
           create: (_) => PosProvider(apiService: _apiService),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => OrderProvider(apiService: _apiService),
         ),
         ChangeNotifierProvider(
           create: (_) => ReportProvider(apiService: _apiService),

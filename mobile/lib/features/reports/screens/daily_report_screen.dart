@@ -7,7 +7,9 @@ import '../../../data/models/daily_report_model.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../providers/report_provider.dart';
 
-/// Halaman ringkasan omset dan total transaksi harian.
+enum _ReportPeriod { daily, monthly }
+
+/// Halaman ringkasan omset harian & bulanan beserta 5 menu terlaris (Admin).
 class DailyReportScreen extends StatefulWidget {
   const DailyReportScreen({super.key});
 
@@ -16,6 +18,8 @@ class DailyReportScreen extends StatefulWidget {
 }
 
 class _DailyReportScreenState extends State<DailyReportScreen> {
+  _ReportPeriod _period = _ReportPeriod.daily;
+
   @override
   void initState() {
     super.initState();
@@ -24,6 +28,16 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         context.read<ReportProvider>().loadDailyReport();
       }
     });
+  }
+
+  void _onPeriodChanged(_ReportPeriod next) {
+    setState(() => _period = next);
+    final provider = context.read<ReportProvider>();
+    if (next == _ReportPeriod.daily) {
+      provider.loadDailyReport();
+    } else {
+      provider.loadMonthlyReport();
+    }
   }
 
   void _openTransactionHistory(BuildContext context, DailyReportModel? report) {
@@ -42,6 +56,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   Widget build(BuildContext context) {
     final reportProvider = context.watch<ReportProvider>();
     final report = reportProvider.report;
+    final monthly = reportProvider.monthlyReport;
 
     return Scaffold(
       appBar: AppBar(
@@ -49,47 +64,114 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: reportProvider.loadDailyReport,
+            onPressed: () {
+              if (_period == _ReportPeriod.daily) {
+                reportProvider.loadDailyReport();
+              } else {
+                reportProvider.loadMonthlyReport();
+              }
+            },
           ),
         ],
       ),
       body: reportProvider.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : Padding(
+          : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _OmsetSummaryCard(report: report),
-                  const SizedBox(height: 12),
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      onTap: () => _openTransactionHistory(context, report),
-                      leading: const Icon(
-                        Icons.receipt_long,
-                        color: AppColors.primary,
+                  SegmentedButton<_ReportPeriod>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _ReportPeriod.daily,
+                        label: Text('Harian'),
                       ),
-                      title: const Text('Total Transaksi'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${report?.totalTransactions ?? 0} Order',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                      ButtonSegment(
+                        value: _ReportPeriod.monthly,
+                        label: Text('Bulanan'),
+                      ),
+                    ],
+                    selected: {_period},
+                    onSelectionChanged: (set) => _onPeriodChanged(set.first),
+                  ),
+                  const SizedBox(height: 14),
+                  if (_period == _ReportPeriod.daily) ...[
+                    _OmsetSummaryCard(
+                      title: 'Total Omset Hari Ini',
+                      omset: report?.totalOmset ?? 0,
+                      subtitle: report != null ? 'Tanggal: ${report.date}' : null,
+                    ),
+                    const SizedBox(height: 14),
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        onTap: () => _openTransactionHistory(context, report),
+                        leading: const Icon(
+                          Icons.receipt_long,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text(
+                          'Total Transaksi',
+                          style: TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${report?.totalTransactions ?? 0} Order',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.chevron_right,
-                            color: AppColors.textSecondary,
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.chevron_right,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                    if (report != null &&
+                        report.byPaymentMethod.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      _PaymentMethodBreakdownCard(
+                        methods: report.byPaymentMethod,
+                      ),
+                    ],
+                  ] else ...[
+                    _OmsetSummaryCard(
+                      title: 'Total Omset Bulan Ini',
+                      omset: monthly?.totalOmset ?? 0,
+                      subtitle: monthly != null
+                          ? 'Bulan: ${monthly.month}'
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(
+                          Icons.receipt_long,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text(
+                          'Total Transaksi Bulan Ini',
+                          style: TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                        trailing: Text(
+                          '${monthly?.totalTransactions ?? 0} Order',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _TopSellingCard(items: monthly?.topItems ?? const []),
+                  ],
                 ],
               ),
             ),
@@ -98,40 +180,165 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
 }
 
 class _OmsetSummaryCard extends StatelessWidget {
-  const _OmsetSummaryCard({required this.report});
+  const _OmsetSummaryCard({
+    required this.title,
+    required this.omset,
+    this.subtitle,
+  });
 
-  final DailyReportModel? report;
+  final String title;
+  final int omset;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
       decoration: BoxDecoration(
         color: AppColors.primary,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Total Omset Hari Ini',
-            style: TextStyle(color: Colors.white70),
-          ),
-          const SizedBox(height: 6),
           Text(
-            CurrencyFormatter.format(report?.totalOmset ?? 0),
+            title,
+            style: const TextStyle(
+              color: AppColors.onPrimaryMuted,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            CurrencyFormatter.format(omset),
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 28,
+              fontSize: 30,
               fontWeight: FontWeight.w800,
             ),
           ),
-          if (report != null)
+          if (subtitle != null) ...[
+            const SizedBox(height: 8),
             Text(
-              'Tanggal: ${report!.date}',
-              style: const TextStyle(color: Colors.white70),
+              subtitle!,
+              style: const TextStyle(
+                color: AppColors.onPrimaryMuted,
+                fontSize: 13,
+              ),
             ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _PaymentMethodBreakdownCard extends StatelessWidget {
+  const _PaymentMethodBreakdownCard({required this.methods});
+
+  final List<PaymentMethodSummary> methods;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ringkasan Metode Pembayaran',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            ...methods.map(
+              (m) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('${m.paymentMethod.label} (${m.transactions}x)'),
+                    Text(
+                      CurrencyFormatter.format(m.omset),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopSellingCard extends StatelessWidget {
+  const _TopSellingCard({required this.items});
+
+  final List<TopSellingItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '5 Menu Terlaris',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              const Text(
+                'Belum ada data penjualan bulan ini',
+                style: TextStyle(color: AppColors.textSecondary),
+              )
+            else
+              ...items.asMap().entries.map((entry) {
+                final rank = entry.key + 1;
+                final item = entry.value;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 13,
+                        backgroundColor: AppColors.primaryLight,
+                        child: Text(
+                          '$rank',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${item.productName} (${item.totalQty}x)',
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                      Text(
+                        CurrencyFormatter.format(item.totalRevenue),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        ),
       ),
     );
   }
@@ -321,7 +528,7 @@ class _TransactionHistoryCard extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
-                  color: AppColors.primary,
+                  color: AppColors.primaryDark,
                 ),
               ),
             ],

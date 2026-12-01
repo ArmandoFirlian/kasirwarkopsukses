@@ -4,7 +4,7 @@ import '../data/models/daily_report_model.dart';
 import '../data/models/transaction_model.dart';
 import '../data/services/api_service.dart';
 
-/// Mengelola state laporan omset harian dan riwayat transaksi kasir.
+/// Mengelola state laporan omset harian, bulanan, dan riwayat transaksi kasir.
 class ReportProvider extends ChangeNotifier {
   ReportProvider({ApiService? apiService})
     : _apiService = apiService ?? ApiService();
@@ -89,11 +89,13 @@ class ReportProvider extends ChangeNotifier {
   ];
 
   DailyReportModel? _report;
+  MonthlyReportModel? _monthlyReport;
   bool _isLoading = false;
   bool _isDemoMode = false;
   String? _errorMessage;
 
   DailyReportModel? get report => _report;
+  MonthlyReportModel? get monthlyReport => _monthlyReport;
   bool get isLoading => _isLoading;
   bool get isDemoMode => _isDemoMode;
   String? get errorMessage => _errorMessage;
@@ -107,11 +109,62 @@ class ReportProvider extends ChangeNotifier {
       (sum, tx) => sum + tx.totalPrice,
     );
 
+    final cashTx = _demoTransactions
+        .where((t) => t.paymentMethod == PaymentMethod.cash)
+        .toList();
+    final qrisTx = _demoTransactions
+        .where((t) => t.paymentMethod == PaymentMethod.qris)
+        .toList();
+
     return DailyReportModel(
       date: today,
       totalOmset: totalOmset,
       totalTransactions: _demoTransactions.length,
+      byPaymentMethod: [
+        if (cashTx.isNotEmpty)
+          PaymentMethodSummary(
+            paymentMethod: PaymentMethod.cash,
+            transactions: cashTx.length,
+            omset: cashTx.fold(0, (sum, tx) => sum + tx.totalPrice),
+          ),
+        if (qrisTx.isNotEmpty)
+          PaymentMethodSummary(
+            paymentMethod: PaymentMethod.qris,
+            transactions: qrisTx.length,
+            omset: qrisTx.fold(0, (sum, tx) => sum + tx.totalPrice),
+          ),
+      ],
       transactions: List.unmodifiable(_demoTransactions),
+    );
+  }
+
+  MonthlyReportModel _buildDemoMonthlyReport() {
+    final now = DateTime.now();
+    final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final totalOmset = _demoTransactions.fold(
+      0,
+      (sum, tx) => sum + tx.totalPrice,
+    );
+    final grouped = <int, TopSellingItem>{};
+    for (final tx in _demoTransactions) {
+      for (final d in tx.details) {
+        final prev = grouped[d.productId];
+        grouped[d.productId] = TopSellingItem(
+          productId: d.productId,
+          productName: d.productName,
+          totalQty: (prev?.totalQty ?? 0) + d.quantity,
+          totalRevenue: (prev?.totalRevenue ?? 0) + d.subtotal,
+        );
+      }
+    }
+    final top = grouped.values.toList()
+      ..sort((a, b) => b.totalQty.compareTo(a.totalQty));
+
+    return MonthlyReportModel(
+      month: month,
+      totalOmset: totalOmset,
+      totalTransactions: _demoTransactions.length,
+      topItems: top.take(5).toList(),
     );
   }
 
@@ -120,18 +173,19 @@ class ReportProvider extends ChangeNotifier {
     _demoTransactions.insert(0, transaction);
     if (_isDemoMode || _report == null) {
       _report = _buildDemoReport();
+      _monthlyReport = _buildDemoMonthlyReport();
       _isDemoMode = true;
       notifyListeners();
     }
   }
 
-  Future<void> loadDailyReport() async {
+  Future<void> loadDailyReport({String? date}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      var fetched = await _apiService.fetchDailyReport();
+      var fetched = await _apiService.fetchDailyReport(date: date);
       if (fetched.transactions.isEmpty && fetched.totalTransactions > 0) {
         final transactions = await _apiService.fetchTransactions(
           date: fetched.date,
@@ -140,6 +194,7 @@ class ReportProvider extends ChangeNotifier {
           date: fetched.date,
           totalOmset: fetched.totalOmset,
           totalTransactions: fetched.totalTransactions,
+          byPaymentMethod: fetched.byPaymentMethod,
           transactions: transactions,
         );
       }
@@ -151,6 +206,27 @@ class ReportProvider extends ChangeNotifier {
     } catch (e) {
       // Fallback ke ringkasan demo saat server backend belum berjalan
       _report = _buildDemoReport();
+      _isDemoMode = true;
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMonthlyReport({String? month}) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      _monthlyReport = await _apiService.fetchMonthlyReport(month: month);
+      _isDemoMode = false;
+    } on UnauthorizedException catch (e) {
+      _isDemoMode = false;
+      _errorMessage = e.message;
+    } catch (e) {
+      _monthlyReport = _buildDemoMonthlyReport();
       _isDemoMode = true;
       _errorMessage = e.toString();
     } finally {

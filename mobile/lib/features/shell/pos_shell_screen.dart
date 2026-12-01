@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/responsive_layout.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/order_provider.dart';
 import '../../providers/pos_provider.dart';
+import '../orders/widgets/web_orders_sheet.dart';
 import '../pos/screens/pos_screen.dart';
 import '../products/screens/product_management_screen.dart';
 import '../reports/screens/daily_report_screen.dart';
@@ -20,6 +22,16 @@ class PosShellScreen extends StatefulWidget {
 
 class _PosShellScreenState extends State<PosShellScreen> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<OrderProvider>().loadOrders();
+      }
+    });
+  }
 
   void _onTabSelected(int index) {
     setState(() => _selectedIndex = index);
@@ -49,6 +61,24 @@ class _PosShellScreenState extends State<PosShellScreen> {
     await context.read<AuthProvider>().logout();
   }
 
+  Widget _buildOrdersButton(BuildContext context, {bool onDark = false}) {
+    final orderCount = context.watch<OrderProvider>().activeOrderCount;
+
+    return IconButton(
+      tooltip: 'Pesanan Web Masuk',
+      onPressed: () => WebOrdersSheet.show(context),
+      icon: Badge.count(
+        count: orderCount,
+        isLabelVisible: orderCount > 0,
+        backgroundColor: AppColors.primary,
+        child: Icon(
+          Icons.receipt_long_outlined,
+          color: onDark ? Colors.white70 : AppColors.textPrimary,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPortraitScaffold({
     required Widget currentPage,
     required int selectedIndex,
@@ -61,12 +91,14 @@ class _PosShellScreenState extends State<PosShellScreen> {
               title: const Text('Warkop Sukses POS'),
               backgroundColor: AppColors.surface,
               actions: [
+                _buildOrdersButton(context),
                 Chip(
                   label: Text(
                     roleLabel,
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
+                      color: AppColors.primaryDark,
                     ),
                   ),
                   visualDensity: VisualDensity.compact,
@@ -84,6 +116,8 @@ class _PosShellScreenState extends State<PosShellScreen> {
       body: currentPage,
       bottomNavigationBar: isAdmin
           ? NavigationBar(
+              backgroundColor: AppColors.navBackground,
+              indicatorColor: AppColors.primaryLight,
               selectedIndex: selectedIndex,
               onDestinationSelected: _onTabSelected,
               destinations: const [
@@ -143,16 +177,19 @@ class _PosShellScreenState extends State<PosShellScreen> {
                   ),
                 ),
                 trailing: Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: IconButton(
-                        icon: const Icon(Icons.logout, color: Colors.white70),
-                        tooltip: 'Keluar',
-                        onPressed: () => _confirmLogout(context),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      _buildOrdersButton(context, onDark: true),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: IconButton(
+                          icon: const Icon(Icons.logout, color: Colors.white70),
+                          tooltip: 'Keluar',
+                          onPressed: () => _confirmLogout(context),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
                 destinations: const [
@@ -166,11 +203,7 @@ class _PosShellScreenState extends State<PosShellScreen> {
                     selectedIcon: Icon(Icons.inventory_2),
                     label: Text('Stok'),
                   ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.bar_chart_outlined),
-                    selectedIcon: Icon(Icons.bar_chart),
-                    label: Text('Laporan'),
-                  ),
+                  NavigationDestinationAdapter.laporan,
                 ],
               )
             else
@@ -209,6 +242,7 @@ class _PosShellScreenState extends State<PosShellScreen> {
                       ),
                     ),
                     const Spacer(),
+                    _buildOrdersButton(context, onDark: true),
                     IconButton(
                       icon: const Icon(Icons.logout, color: Colors.white70),
                       tooltip: 'Keluar',
@@ -253,4 +287,12 @@ class _PosShellScreenState extends State<PosShellScreen> {
       ),
     );
   }
+}
+
+class NavigationDestinationAdapter {
+  static const laporan = NavigationRailDestination(
+    icon: Icon(Icons.bar_chart_outlined),
+    selectedIcon: Icon(Icons.bar_chart),
+    label: Text('Laporan'),
+  );
 }

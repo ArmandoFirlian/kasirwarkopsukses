@@ -75,15 +75,35 @@ class ApiService {
   }
 
   /// Mengambil daftar produk dari `/api/v1/products`.
-  Future<List<ProductModel>> fetchProducts() async {
+  Future<List<ProductModel>> fetchProducts({
+    bool includeInactive = false,
+  }) async {
+    final baseUri = Uri.parse(ApiConstants.products);
+    final uri = includeInactive
+        ? baseUri.replace(queryParameters: {'include_inactive': '1'})
+        : baseUri;
+    final response = await _client.get(uri, headers: _headers);
+    final body = _decodeBody(
+      response,
+      expectedStatus: 200,
+      fallbackError: 'Gagal mengambil data produk',
+    );
+    final list = body['data'] as List<dynamic>;
+    return list
+        .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Mengambil daftar produk stok menipis dari `/api/v1/products/low-stock`.
+  Future<List<ProductModel>> fetchLowStockProducts() async {
     final response = await _client.get(
-      Uri.parse(ApiConstants.products),
+      Uri.parse(ApiConstants.productsLowStock),
       headers: _headers,
     );
     final body = _decodeBody(
       response,
       expectedStatus: 200,
-      fallbackError: 'Gagal mengambil data produk',
+      fallbackError: 'Gagal mengambil data stok menipis',
     );
     final list = body['data'] as List<dynamic>;
     return list
@@ -121,7 +141,7 @@ class ApiService {
     return ProductModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  /// Menghapus / menonaktifkan produk berdasarkan [id].
+  /// Menonaktifkan produk (`is_active = false`) berdasarkan [id].
   Future<void> deleteProduct(int id) async {
     final response = await _client.delete(
       Uri.parse('${ApiConstants.products}/$id'),
@@ -130,7 +150,7 @@ class ApiService {
     _decodeBody(
       response,
       expectedStatus: 200,
-      fallbackError: 'Gagal menghapus produk',
+      fallbackError: 'Gagal menonaktifkan produk',
     );
   }
 
@@ -175,17 +195,74 @@ class ApiService {
     return TransactionModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  /// Mengambil ringkasan laporan harian dari `/api/v1/reports/daily`.
-  Future<DailyReportModel> fetchDailyReport() async {
-    final response = await _client.get(
-      Uri.parse(ApiConstants.reports),
-      headers: _headers,
+  /// Mengambil daftar pesanan web masuk dari `/api/v1/orders`.
+  Future<List<TransactionModel>> fetchOrders({String? status}) async {
+    final baseUri = Uri.parse(ApiConstants.orders);
+    final uri = status != null
+        ? baseUri.replace(queryParameters: {'status': status})
+        : baseUri;
+    final response = await _client.get(uri, headers: _headers);
+    final body = _decodeBody(
+      response,
+      expectedStatus: 200,
+      fallbackError: 'Gagal mengambil daftar pesanan web',
     );
+    final list = body['data'] as List<dynamic>;
+    return list
+        .map((e) => TransactionModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Memperbarui status pesanan web (`accepted`, `completed`, `cancelled`).
+  Future<TransactionModel> updateOrderStatus(
+    int id, {
+    required String status,
+    int? payAmount,
+  }) async {
+    final response = await _client.patch(
+      Uri.parse('${ApiConstants.orders}/$id/status'),
+      headers: _headers,
+      body: jsonEncode({
+        'status': status,
+        'pay_amount': ?payAmount,
+      }),
+    );
+    final body = _decodeBody(
+      response,
+      expectedStatus: 200,
+      fallbackError: 'Gagal memperbarui status pesanan',
+    );
+    return TransactionModel.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  /// Mengambil ringkasan laporan harian dari `/api/v1/reports/daily`.
+  Future<DailyReportModel> fetchDailyReport({String? date}) async {
+    final baseUri = Uri.parse(ApiConstants.reports);
+    final uri = date != null
+        ? baseUri.replace(queryParameters: {'date': date})
+        : baseUri;
+    final response = await _client.get(uri, headers: _headers);
     final body = _decodeBody(
       response,
       expectedStatus: 200,
       fallbackError: 'Gagal mengambil laporan harian',
     );
     return DailyReportModel.fromJson(body);
+  }
+
+  /// Mengambil ringkasan laporan bulanan & top 5 menu dari `/api/v1/reports/monthly`.
+  Future<MonthlyReportModel> fetchMonthlyReport({String? month}) async {
+    final baseUri = Uri.parse(ApiConstants.reportsMonthly);
+    final uri = month != null
+        ? baseUri.replace(queryParameters: {'month': month})
+        : baseUri;
+    final response = await _client.get(uri, headers: _headers);
+    final body = _decodeBody(
+      response,
+      expectedStatus: 200,
+      fallbackError: 'Gagal mengambil laporan bulanan',
+    );
+    final data = body['data'] as Map<String, dynamic>;
+    return MonthlyReportModel.fromJson(data);
   }
 }

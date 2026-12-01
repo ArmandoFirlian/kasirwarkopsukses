@@ -52,7 +52,7 @@ class _PosScreenState extends State<PosScreen> {
     final posProvider = context.watch<PosProvider>();
     final query = posProvider.searchQuery.toLowerCase();
 
-    final filteredProducts = productProvider.products
+    final filteredProducts = productProvider.activeProducts
         .where((p) => p.name.toLowerCase().contains(query))
         .toList();
 
@@ -60,7 +60,7 @@ class _PosScreenState extends State<PosScreen> {
       children: [
         _CatalogSearchBar(
           onSearchChanged: posProvider.setSearchQuery,
-          onRefresh: productProvider.loadProducts,
+          onRefresh: () => productProvider.loadProducts(),
         ),
         if (productProvider.isDemoMode) const _OfflineDemoBanner(),
         Expanded(
@@ -125,7 +125,7 @@ class _CatalogSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       child: Row(
         children: [
           Expanded(
@@ -133,15 +133,24 @@ class _CatalogSearchBar extends StatelessWidget {
               onChanged: onSearchChanged,
               decoration: const InputDecoration(
                 hintText: 'Cari menu warkop...',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton.filledTonal(
-            onPressed: onRefresh,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Muat Ulang Menu',
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: IconButton(
+              onPressed: onRefresh,
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.primaryLight,
+                foregroundColor: AppColors.primary,
+                shape: const CircleBorder(),
+              ),
+              icon: const Icon(Icons.refresh, size: 20),
+              tooltip: 'Muat Ulang Menu',
+            ),
           ),
         ],
       ),
@@ -156,12 +165,12 @@ class _OfflineDemoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: AppColors.warningSurface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.warningBorder),
       ),
       child: const Row(
         children: [
@@ -215,7 +224,7 @@ class _CatalogContent extends StatelessWidget {
     }
 
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         crossAxisSpacing: 12,
@@ -261,17 +270,18 @@ class _FloatingCartBar extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
               CircleAvatar(
-                radius: 16,
+                radius: 15,
                 backgroundColor: AppColors.primary,
                 child: Text(
                   '$totalItems',
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -291,6 +301,7 @@ class _FloatingCartBar extends StatelessWidget {
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
+                  fontSize: 13,
                 ),
               ),
             ],

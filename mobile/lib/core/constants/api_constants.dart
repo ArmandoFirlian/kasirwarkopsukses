@@ -24,11 +24,14 @@ class ApiConstants {
 
   // Catalog
   static String get products => '$baseUrl/products';
+  static String get productsLowStock => '$baseUrl/products/low-stock';
   static String get categories => '$baseUrl/categories';
 
-  // Transactions
+  // Transactions & Web Orders
   static String get transactions => '$baseUrl/transactions';
+  static String get orders => '$baseUrl/orders';
 
   // Reports
   static String get reports => '$baseUrl/reports/daily';
+  static String get reportsMonthly => '$baseUrl/reports/monthly';
 }

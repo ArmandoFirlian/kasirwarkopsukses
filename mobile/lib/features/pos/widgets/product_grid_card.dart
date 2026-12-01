@@ -25,7 +25,7 @@ class ProductGridCard extends StatelessWidget {
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: isSelected ? AppColors.primary : AppColors.border,
           width: isSelected ? 1.5 : 1,
@@ -33,7 +33,7 @@ class ProductGridCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: isOutOfStock ? null : onAdd,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Column(
@@ -47,7 +47,7 @@ class ProductGridCard extends StatelessWidget {
                     children: [
                       ProductThumbnail(
                         imagePath: product.resolvedAssetImage,
-                        borderRadius: 8,
+                        borderRadius: 12,
                         iconSize: 36,
                       ),
                       Positioned(
@@ -70,7 +70,10 @@ class ProductGridCard extends StatelessWidget {
                 product.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 6),
               Row(
@@ -82,7 +85,7 @@ class ProductGridCard extends StatelessWidget {
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
-                        color: AppColors.primary,
+                        color: AppColors.primaryDark,
                       ),
                     ),
                   ),
@@ -123,7 +126,7 @@ class _StockBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         isOutOfStock ? 'Habis' : 'Stok: $stock',
@@ -167,11 +170,11 @@ class _AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 32,
-      height: 32,
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
         color: isOutOfStock ? AppColors.surfaceVariant : AppColors.primary,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(
         Icons.add,

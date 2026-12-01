@@ -5,12 +5,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kasir_warkop_mobile/data/models/daily_report_model.dart';
 import 'package:kasir_warkop_mobile/data/models/product_model.dart';
+import 'package:kasir_warkop_mobile/data/models/transaction_model.dart';
 import 'package:kasir_warkop_mobile/data/services/api_service.dart';
 import 'package:kasir_warkop_mobile/data/services/auth_service.dart';
 import 'package:kasir_warkop_mobile/features/auth/screens/login_screen.dart';
 import 'package:kasir_warkop_mobile/features/shell/pos_shell_screen.dart';
 import 'package:kasir_warkop_mobile/providers/auth_provider.dart';
+import 'package:kasir_warkop_mobile/providers/order_provider.dart';
 import 'package:kasir_warkop_mobile/providers/pos_provider.dart';
 import 'package:kasir_warkop_mobile/providers/product_provider.dart';
 import 'package:kasir_warkop_mobile/providers/report_provider.dart';
@@ -21,12 +24,17 @@ class _StubProductProvider extends ProductProvider {
   bool get isDemoMode => true;
 
   @override
-  Future<void> loadProducts() async {}
+  Future<void> loadProducts({bool includeInactive = false}) async {}
 }
 
 class _StubReportProvider extends ReportProvider {
   @override
-  Future<void> loadDailyReport() async {}
+  Future<void> loadDailyReport({String? date}) async {}
+}
+
+class _StubOrderProvider extends OrderProvider {
+  @override
+  Future<void> loadOrders({String? status}) async {}
 }
 
 void main() {
@@ -64,7 +72,44 @@ void main() {
     expect(withoutCategory.imageUrl, isNull);
   });
 
-  test('ApiService sends Bearer token and triggers onUnauthorized on 401', () async {
+  test('DailyReportModel and MonthlyReportModel parse backend payloads', () {
+    final daily = DailyReportModel.fromJson({
+      'date': '2026-12-02',
+      'total_omset': 50000,
+      'total_transactions': 2,
+      'by_payment_method': [
+        {'payment_method': 'cash', 'transactions': '1', 'omset': '30000'},
+        {'payment_method': 'qris', 'transactions': 1, 'omset': 20000},
+      ],
+      'transactions': [],
+    });
+
+    expect(daily.byPaymentMethod, hasLength(2));
+    expect(daily.byPaymentMethod.first.paymentMethod, PaymentMethod.cash);
+    expect(daily.byPaymentMethod.first.omset, 30000);
+
+    final monthly = MonthlyReportModel.fromJson({
+      'month': '2026-12',
+      'total_omset': 150000,
+      'total_transactions': 6,
+      'top_items': [
+        {
+          'product_id': 1,
+          'total_qty': '5',
+          'total_revenue': '90000',
+          'product': {'id': 1, 'name': 'Kopi Susu Aren'},
+        },
+      ],
+    });
+
+    expect(monthly.month, '2026-12');
+    expect(monthly.topItems, hasLength(1));
+    expect(monthly.topItems.first.productName, 'Kopi Susu Aren');
+    expect(monthly.topItems.first.totalQty, 5);
+    expect(monthly.topItems.first.totalRevenue, 90000);
+  });
+
+  test('ApiService sends Bearer token and handles orders, low-stock, and 401', () async {
     String? capturedAuth;
     String? capturedAccept;
     var unauthorizedCalled = false;
@@ -72,6 +117,48 @@ void main() {
     final client = MockClient((request) async {
       capturedAuth = request.headers['Authorization'];
       capturedAccept = request.headers['Accept'];
+      if (request.url.path.endsWith('/orders')) {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 10,
+                'invoice_number': 'INV-WEB-01',
+                'order_code': 'WS-ABC123',
+                'customer_name': 'Budi',
+                'total_price': 18000,
+                'pay_amount': 0,
+                'change_amount': 0,
+                'payment_method': 'cash',
+                'source': 'web',
+                'status': 'pending',
+                'details': [],
+              },
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/orders/10/status')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'id': 10,
+              'invoice_number': 'INV-WEB-01',
+              'order_code': 'WS-ABC123',
+              'customer_name': 'Budi',
+              'total_price': 18000,
+              'pay_amount': 20000,
+              'change_amount': 2000,
+              'payment_method': 'cash',
+              'source': 'web',
+              'status': 'completed',
+              'details': [],
+            },
+          }),
+          200,
+        );
+      }
       if (request.url.path.endsWith('/reports/daily')) {
         return http.Response(
           jsonEncode({'success': false, 'message': 'Unauthenticated.'}),
@@ -87,11 +174,21 @@ void main() {
       onUnauthorized: () => unauthorizedCalled = true,
     );
 
-    final products = await api.fetchProducts();
-    expect(products, isEmpty);
+    final orders = await api.fetchOrders();
+    expect(orders, hasLength(1));
+    expect(orders.first.orderCode, 'WS-ABC123');
+    expect(orders.first.customerName, 'Budi');
     expect(capturedAuth, 'Bearer test-token-123');
     expect(capturedAccept, 'application/json');
     expect(unauthorizedCalled, isFalse);
+
+    final completed = await api.updateOrderStatus(
+      10,
+      status: 'completed',
+      payAmount: 20000,
+    );
+    expect(completed.status, 'completed');
+    expect(completed.changeAmount, 2000);
 
     await expectLater(
       api.fetchDailyReport(),
@@ -135,7 +232,6 @@ void main() {
     expect(authProvider.token, 'sanctum-token-abc');
     expect(authProvider.user?.role, 'kasir');
 
-    // Verify persisted in FlutterSecureStorage
     final restored = AuthProvider(authService: AuthService(client: mockClient));
     await restored.loadAuthState();
     expect(restored.isAuthenticated, isTrue);
@@ -185,6 +281,9 @@ void main() {
             create: (_) => _StubProductProvider(),
           ),
           ChangeNotifierProvider<PosProvider>(create: (_) => PosProvider()),
+          ChangeNotifierProvider<OrderProvider>(
+            create: (_) => _StubOrderProvider(),
+          ),
           ChangeNotifierProvider<ReportProvider>(
             create: (_) => _StubReportProvider(),
           ),
@@ -240,6 +339,9 @@ void main() {
             create: (_) => _StubProductProvider(),
           ),
           ChangeNotifierProvider<PosProvider>(create: (_) => PosProvider()),
+          ChangeNotifierProvider<OrderProvider>(
+            create: (_) => _StubOrderProvider(),
+          ),
           ChangeNotifierProvider<ReportProvider>(
             create: (_) => _StubReportProvider(),
           ),

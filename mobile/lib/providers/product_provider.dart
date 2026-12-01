@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../data/models/product_model.dart';
 import '../data/services/api_service.dart';
 
+/// Filter katalog manajemen stok admin.
+enum StockFilter { all, lowStock, inactive }
+
 /// Mengelola daftar produk serta operasi CRUD dan fallback mode demo offline.
 class ProductProvider extends ChangeNotifier {
   ProductProvider({ApiService? apiService})
@@ -26,22 +29,32 @@ class ProductProvider extends ChangeNotifier {
 
   final ApiService _apiService;
   List<ProductModel> _products = [];
+  List<ProductModel> _lowStockProducts = [];
   bool _isLoading = false;
   bool _isDemoMode = false;
   String? _errorMessage;
 
   List<ProductModel> get products => List.unmodifiable(_products);
+  List<ProductModel> get activeProducts =>
+      List.unmodifiable(_products.where((p) => p.isActive));
+  List<ProductModel> get lowStockProducts =>
+      List.unmodifiable(_lowStockProducts);
   bool get isLoading => _isLoading;
   bool get isDemoMode => _isDemoMode;
   String? get errorMessage => _errorMessage;
 
-  Future<void> loadProducts() async {
+  Future<void> loadProducts({bool includeInactive = false}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _products = await _apiService.fetchProducts();
+      _products = await _apiService.fetchProducts(
+        includeInactive: includeInactive,
+      );
+      _lowStockProducts = _products
+          .where((p) => p.isActive && p.stock <= 5)
+          .toList();
       _isDemoMode = false;
     } on UnauthorizedException catch (e) {
       _isDemoMode = false;
@@ -49,10 +62,34 @@ class ProductProvider extends ChangeNotifier {
     } catch (e) {
       // Fallback ke data demo agar tampilan POS tetap bisa di-preview tanpa server
       _products = List.of(_demoProducts);
+      _lowStockProducts = _demoProducts.where((p) => p.stock <= 5).toList();
       _isDemoMode = true;
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadLowStockProducts() async {
+    if (_isDemoMode) {
+      _lowStockProducts = _products
+          .where((p) => p.isActive && p.stock <= 5)
+          .toList();
+      notifyListeners();
+      return;
+    }
+
+    try {
+      _lowStockProducts = await _apiService.fetchLowStockProducts();
+      notifyListeners();
+    } on UnauthorizedException catch (e) {
+      _errorMessage = e.message;
+      notifyListeners();
+    } catch (_) {
+      _lowStockProducts = _products
+          .where((p) => p.isActive && p.stock <= 5)
+          .toList();
       notifyListeners();
     }
   }
@@ -87,10 +124,17 @@ class ProductProvider extends ChangeNotifier {
   }
 
   Future<void> removeProduct(int id) async {
-    if (!_isDemoMode) {
-      await _apiService.deleteProduct(id);
+    if (_isDemoMode) {
+      _products = _products.where((p) => p.id != id).toList();
+      notifyListeners();
+      return;
     }
-    _products = _products.where((p) => p.id != id).toList();
+    await _apiService.deleteProduct(id);
+    // Backend menonaktifkan menu (is_active = false) agar riwayat transaksi utuh
+    _products = _products
+        .map((p) => p.id == id ? p.copyWith(isActive: false) : p)
+        .toList();
+    _lowStockProducts = _lowStockProducts.where((p) => p.id != id).toList();
     notifyListeners();
   }
 }

@@ -19,6 +19,8 @@ class PosScreen extends StatefulWidget {
 }
 
 class _PosScreenState extends State<PosScreen> {
+  MenuCategory _selectedCategory = MenuCategory.all;
+
   @override
   void initState() {
     super.initState();
@@ -52,15 +54,22 @@ class _PosScreenState extends State<PosScreen> {
     final posProvider = context.watch<PosProvider>();
     final query = posProvider.searchQuery.toLowerCase();
 
-    final filteredProducts = productProvider.activeProducts
-        .where((p) => p.name.toLowerCase().contains(query))
-        .toList();
+    final filteredProducts = productProvider.activeProducts.where((p) {
+      final matchesQuery = p.name.toLowerCase().contains(query);
+      if (!matchesQuery) return false;
+      if (_selectedCategory == MenuCategory.all) return true;
+      return p.resolvedCategory == _selectedCategory;
+    }).toList();
 
     return Column(
       children: [
         _CatalogSearchBar(
           onSearchChanged: posProvider.setSearchQuery,
           onRefresh: () => productProvider.loadProducts(),
+        ),
+        _CategoryFilterRow(
+          selected: _selectedCategory,
+          onSelected: (cat) => setState(() => _selectedCategory = cat),
         ),
         if (productProvider.isDemoMode) const _OfflineDemoBanner(),
         Expanded(
@@ -153,6 +162,52 @@ class _CatalogSearchBar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CategoryFilterRow extends StatelessWidget {
+  const _CategoryFilterRow({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final MenuCategory selected;
+  final ValueChanged<MenuCategory> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: Row(
+        children: MenuCategory.values.map((category) {
+          final isSelected = category == selected;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(category.label),
+              selected: isSelected,
+              onSelected: (_) => onSelected(category),
+              selectedColor: AppColors.primaryLight,
+              backgroundColor: AppColors.surface,
+              showCheckmark: false,
+              side: BorderSide(
+                color: isSelected ? AppColors.primary : AppColors.border,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              labelStyle: TextStyle(
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected
+                    ? AppColors.primaryDark
+                    : AppColors.textSecondary,
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }

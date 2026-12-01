@@ -7,6 +7,7 @@ import '../../core/constants/api_constants.dart';
 import '../models/cart_item_model.dart';
 import '../models/daily_report_model.dart';
 import '../models/product_model.dart';
+import '../models/public_order_model.dart';
 import '../models/transaction_model.dart';
 
 /// Exception khusus saat token tidak valid atau kedaluwarsa (HTTP 401).
@@ -222,10 +223,7 @@ class ApiService {
     final response = await _client.patch(
       Uri.parse('${ApiConstants.orders}/$id/status'),
       headers: _headers,
-      body: jsonEncode({
-        'status': status,
-        'pay_amount': ?payAmount,
-      }),
+      body: jsonEncode({'status': status, 'pay_amount': ?payAmount}),
     );
     final body = _decodeBody(
       response,
@@ -264,5 +262,68 @@ class ApiService {
     );
     final data = body['data'] as Map<String, dynamic>;
     return MonthlyReportModel.fromJson(data);
+  }
+
+  /// Mengambil daftar menu publik (tanpa login) dari `/api/v1/public/menu`.
+  Future<List<ProductModel>> fetchPublicMenu() async {
+    final response = await _client.get(
+      Uri.parse(ApiConstants.publicMenu),
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    );
+    final body = _decodeBody(
+      response,
+      expectedStatus: 200,
+      fallbackError: 'Gagal mengambil menu pelanggan',
+    );
+    final list = body['data'] as List<dynamic>;
+    return list
+        .map((e) => ProductModel.fromPublicJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Mengirim pesanan pelanggan ke `/api/v1/public/orders` dan mengembalikan kode pesanan.
+  Future<PublicOrderModel> createPublicOrder({
+    required String customerName,
+    required List<CartItemModel> items,
+    required PaymentMethod paymentMethod,
+  }) async {
+    final response = await _client.post(
+      Uri.parse(ApiConstants.publicOrders),
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({
+        'customer_name': customerName,
+        'items': items.map((e) => e.toTransactionItemJson()).toList(),
+        'payment_method': paymentMethod.apiValue,
+      }),
+    );
+    final body = _decodeBody(
+      response,
+      expectedStatus: 201,
+      fallbackError: 'Gagal mengirim pesanan',
+    );
+    return PublicOrderModel.fromJson(body['data'] as Map<String, dynamic>);
+  }
+
+  /// Mengecek status pesanan pelanggan berdasarkan [orderCode].
+  Future<PublicOrderModel> fetchPublicOrderStatus(String orderCode) async {
+    final response = await _client.get(
+      Uri.parse('${ApiConstants.publicOrders}/${orderCode.trim().toUpperCase()}'),
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    );
+    final body = _decodeBody(
+      response,
+      expectedStatus: 200,
+      fallbackError: 'Kode pesanan tidak ditemukan',
+    );
+    return PublicOrderModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 }

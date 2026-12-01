@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/api_service.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/customer/screens/customer_shell_screen.dart';
 import 'features/shell/pos_shell_screen.dart';
 import 'providers/auth_provider.dart';
+import 'providers/customer_provider.dart';
 import 'providers/order_provider.dart';
 import 'providers/pos_provider.dart';
 import 'providers/product_provider.dart';
@@ -60,6 +62,9 @@ class _KasirWarkopAppState extends State<KasirWarkopApp> {
         ChangeNotifierProvider(
           create: (_) => ReportProvider(apiService: _apiService),
         ),
+        ChangeNotifierProvider(
+          create: (_) => CustomerProvider(apiService: _apiService),
+        ),
       ],
       child: MaterialApp(
         title: 'Kasir Warkop Sukses',
@@ -72,6 +77,7 @@ class _KasirWarkopAppState extends State<KasirWarkopApp> {
                 body: Center(child: CircularProgressIndicator()),
               ),
               AuthStatus.authenticated => const PosShellScreen(),
+              AuthStatus.customer => const CustomerShellScreen(),
               AuthStatus.unauthenticated => const LoginScreen(),
             };
           },

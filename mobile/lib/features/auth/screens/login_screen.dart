@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../providers/auth_provider.dart';
 
-/// Layar login untuk kasir dan admin.
+/// Layar login untuk Admin/Kasir dan Pelanggan (`user`/`user`).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -43,7 +43,6 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     }
-    // Jika sukses, AuthProvider notify → main.dart redirect ke PosShellScreen
   }
 
   @override
@@ -64,7 +63,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Logo / Judul
                     const CircleAvatar(
                       radius: 36,
                       backgroundColor: AppColors.primary,
@@ -79,30 +77,29 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Masuk untuk melanjutkan',
+                      'Masuk sebagai Admin / Kasir atau Pelanggan',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 36),
+                    const SizedBox(height: 32),
 
-                    // Email
+                    // Username / Email
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
+                      autofillHints: const [AutofillHints.username],
                       decoration: const InputDecoration(
-                        labelText: 'Email',
-                        hintText: 'kasir@warkop.test',
-                        prefixIcon: Icon(Icons.email_outlined),
+                        labelText: 'Username / Email',
+                        hintText: 'admin, user, atau kasir@warkop.test',
+                        prefixIcon: Icon(Icons.person_outline),
                       ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
-                          return 'Email tidak boleh kosong';
+                          return 'Username atau email tidak boleh kosong';
                         }
-                        if (!v.contains('@')) return 'Format email tidak valid';
                         return null;
                       },
                     ),
@@ -135,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 24),
 
                     // Tombol Login
                     FilledButton(
@@ -163,13 +160,38 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                     ),
+                    const SizedBox(height: 12),
+
+                    // Akses cepat Mode Pelanggan
+                    OutlinedButton.icon(
+                      onPressed: auth.isLoading
+                          ? null
+                          : () => auth.enterCustomerMode(),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: AppColors.primaryDark,
+                        side: const BorderSide(color: AppColors.border),
+                        backgroundColor: AppColors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.restaurant_menu, size: 18),
+                      label: const Text('Pesan sebagai Pelanggan'),
+                    ),
 
                     const SizedBox(height: 20),
-                    Text(
-                      'Admin: admin@warkop.test\nKasir: kasir@warkop.test\nSandi: password',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Text(
+                        'Admin: admin / admin\nPelanggan: user / user\nKasir: kasir@warkop.test / password',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
                   ],

@@ -22,6 +22,10 @@ class ApiConstants {
   static String get logout => '$baseUrl/auth/logout';
   static String get me => '$baseUrl/auth/me';
 
+  // Public (Pembeli / Customer tanpa login)
+  static String get publicMenu => '$baseUrl/public/menu';
+  static String get publicOrders => '$baseUrl/public/orders';
+
   // Catalog
   static String get products => '$baseUrl/products';
   static String get productsLowStock => '$baseUrl/products/low-stock';

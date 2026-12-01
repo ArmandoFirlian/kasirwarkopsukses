@@ -11,8 +11,10 @@ import 'package:kasir_warkop_mobile/data/models/transaction_model.dart';
 import 'package:kasir_warkop_mobile/data/services/api_service.dart';
 import 'package:kasir_warkop_mobile/data/services/auth_service.dart';
 import 'package:kasir_warkop_mobile/features/auth/screens/login_screen.dart';
+import 'package:kasir_warkop_mobile/features/customer/screens/customer_shell_screen.dart';
 import 'package:kasir_warkop_mobile/features/shell/pos_shell_screen.dart';
 import 'package:kasir_warkop_mobile/providers/auth_provider.dart';
+import 'package:kasir_warkop_mobile/providers/customer_provider.dart';
 import 'package:kasir_warkop_mobile/providers/order_provider.dart';
 import 'package:kasir_warkop_mobile/providers/pos_provider.dart';
 import 'package:kasir_warkop_mobile/providers/product_provider.dart';
@@ -381,7 +383,7 @@ void main() {
 
     await tester.tap(find.text('Masuk'));
     await tester.pump();
-    expect(find.text('Email tidak boleh kosong'), findsOneWidget);
+    expect(find.text('Username atau email tidak boleh kosong'), findsOneWidget);
     expect(find.text('Kata sandi tidak boleh kosong'), findsOneWidget);
 
     await tester.enterText(
@@ -393,5 +395,152 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Email atau kata sandi salah'), findsOneWidget);
+  });
+
+  test('ProductModel.resolvedCategory separates food and drinks', () {
+    const nasi = ProductModel(
+      id: 3,
+      name: 'Nasi Telur Sukses',
+      price: 16000,
+      stock: 20,
+    );
+    const dimsum = ProductModel(id: 43, name: 'Dimsum', price: 20000, stock: 20);
+    const wedangRoti = ProductModel(
+      id: 24,
+      name: 'Wedang Jahe Roti',
+      price: 15000,
+      stock: 20,
+    );
+    const signature = ProductModel(
+      id: 1,
+      name: 'Signature Keycu',
+      price: 23000,
+      stock: 19,
+    );
+
+    expect(nasi.resolvedCategory, MenuCategory.food);
+    expect(dimsum.resolvedCategory, MenuCategory.food);
+    expect(wedangRoti.resolvedCategory, MenuCategory.drink);
+    expect(signature.resolvedCategory, MenuCategory.drink);
+  });
+
+  test('AuthProvider supports admin/admin and user/user credentials', () async {
+    String? sentEmail;
+    String? sentPassword;
+
+    final mockClient = MockClient((request) async {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      sentEmail = body['email'] as String?;
+      sentPassword = body['password'] as String?;
+      return http.Response(
+        jsonEncode({
+          'data': {
+            'token': 'tok-admin',
+            'token_type': 'Bearer',
+            'user': {
+              'id': 1,
+              'name': 'Admin Warkop',
+              'email': 'admin@warkop.test',
+              'role': 'admin',
+            },
+          },
+        }),
+        200,
+      );
+    });
+
+    final auth = AuthProvider(authService: AuthService(client: mockClient));
+
+    // user / user masuk mode pelanggan tanpa hit /auth/login
+    final userOk = await auth.login(email: 'user', password: 'user');
+    expect(userOk, isTrue);
+    expect(auth.isCustomerMode, isTrue);
+    expect(sentEmail, isNull);
+
+    // admin / admin dipetakan ke admin@warkop.test / password
+    final adminOk = await auth.login(email: 'admin', password: 'admin');
+    expect(adminOk, isTrue);
+    expect(auth.isAuthenticated, isTrue);
+    expect(auth.user?.isAdmin, isTrue);
+    expect(sentEmail, 'admin@warkop.test');
+    expect(sentPassword, 'password');
+  });
+
+  testWidgets('CustomerShellScreen filters Makanan/Minuman and creates order code', (
+    WidgetTester tester,
+  ) async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path.endsWith('/public/menu')) {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 3, 'name': 'Nasi Telur Sukses', 'price': 16000, 'available': true},
+              {'id': 1, 'name': 'Signature Keycu', 'price': 23000, 'available': true},
+            ],
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/public/orders')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'order_code': 'WS-889900',
+              'status': 'pending',
+              'customer_name': 'Meja 3',
+              'payment_method': 'cash',
+              'total_price': 16000,
+              'items': [
+                {'name': 'Nasi Telur Sukses', 'quantity': 1, 'price': 16000, 'subtotal': 16000},
+              ],
+            },
+          }),
+          201,
+        );
+      }
+      return http.Response(jsonEncode({'data': []}), 200);
+    });
+
+    final api = ApiService(client: mockClient);
+    final auth = AuthProvider();
+    await auth.enterCustomerMode();
+
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ChangeNotifierProvider<CustomerProvider>(
+            create: (_) => CustomerProvider(apiService: api),
+          ),
+        ],
+        child: const MaterialApp(home: CustomerShellScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nasi Telur Sukses'), findsOneWidget);
+    expect(find.text('Signature Keycu'), findsOneWidget);
+
+    await tester.tap(find.text('Makanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nasi Telur Sukses'), findsOneWidget);
+    expect(find.text('Signature Keycu'), findsNothing);
+
+    await tester.tap(find.text('Nasi Telur Sukses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pesan Sekarang →'), findsOneWidget);
+
+    await tester.tap(find.text('Pesan Sekarang →'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), 'Meja 3');
+    await tester.tap(find.text('Kirim Pesanan & Dapatkan Nomor'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nomor Pemesanan Anda'), findsOneWidget);
+    expect(find.text('WS-889900'), findsOneWidget);
+
+    await tester.binding.setSurfaceSize(null);
   });
 }

@@ -3,8 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/services/auth_service.dart';
 
-/// Status autentikasi aplikasi.
-enum AuthStatus { unknown, authenticated, unauthenticated }
+/// Status autentikasi aplikasi: staf (`authenticated`), pelanggan (`customer`), atau belum login.
+enum AuthStatus { unknown, authenticated, customer, unauthenticated }
 
 /// Mengelola state login/logout dan persistensi token via flutter_secure_storage.
 class AuthProvider extends ChangeNotifier {
@@ -12,6 +12,7 @@ class AuthProvider extends ChangeNotifier {
     : _authService = authService ?? AuthService(),
       _storage = storage ?? const FlutterSecureStorage();
 
+  static const _keyMode = 'auth_mode';
   static const _keyToken = 'auth_token';
   static const _keyRole = 'auth_role';
   static const _keyName = 'auth_name';
@@ -33,9 +34,24 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get isAuthenticated => _status == AuthStatus.authenticated;
+  bool get isCustomerMode => _status == AuthStatus.customer;
 
-  /// Cek token tersimpan saat aplikasi pertama dibuka.
+  /// Cek sesi tersimpan saat aplikasi pertama dibuka.
   Future<void> loadAuthState() async {
+    final mode = await _storage.read(key: _keyMode);
+    if (mode == 'customer') {
+      _token = null;
+      _user = const AuthUser(
+        id: 0,
+        name: 'Pelanggan',
+        email: 'user',
+        role: 'customer',
+      );
+      _status = AuthStatus.customer;
+      notifyListeners();
+      return;
+    }
+
     final token = await _storage.read(key: _keyToken);
     final role = await _storage.read(key: _keyRole);
     final name = await _storage.read(key: _keyName);
@@ -57,16 +73,52 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Login dengan email dan password.
+  /// Masuk langsung sebagai pelanggan (mode pemesanan publik tanpa login Sanctum).
+  Future<void> enterCustomerMode() async {
+    await _storage.deleteAll();
+    await _storage.write(key: _keyMode, value: 'customer');
+    _token = null;
+    _user = const AuthUser(
+      id: 0,
+      name: 'Pelanggan',
+      email: 'user',
+      role: 'customer',
+    );
+    _errorMessage = null;
+    _status = AuthStatus.customer;
+    notifyListeners();
+  }
+
+  /// Login dengan username/email (`admin`/`admin`, `user`/`user`, atau email asli backend).
   Future<bool> login({required String email, required String password}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final result = await _authService.login(email: email, password: password);
+      final identifier = email.trim().toLowerCase();
 
-      // Simpan ke secure storage
+      if (identifier == 'user' && password == 'user') {
+        await enterCustomerMode();
+        return true;
+      }
+
+      // Shortcut kredensial presentasi `admin` / `admin` ke akun backend seeder
+      final resolvedEmail =
+          (identifier == 'admin' && password == 'admin')
+          ? 'admin@warkop.test'
+          : email.trim();
+      final resolvedPassword =
+          (identifier == 'admin' && password == 'admin')
+          ? 'password'
+          : password;
+
+      final result = await _authService.login(
+        email: resolvedEmail,
+        password: resolvedPassword,
+      );
+
+      await _storage.write(key: _keyMode, value: 'staff');
       await _storage.write(key: _keyToken, value: result.token);
       await _storage.write(key: _keyRole, value: result.user.role);
       await _storage.write(key: _keyName, value: result.user.name);
@@ -87,9 +139,9 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Logout: hapus token dari server dan storage lokal.
+  /// Logout: hapus token dari server (jika staf) dan bersihkan storage lokal.
   Future<void> logout() async {
-    if (_token != null) {
+    if (_status == AuthStatus.authenticated && _token != null) {
       try {
         await _authService.logout(token: _token!);
       } catch (_) {

@@ -12,15 +12,17 @@ class ProductGridCard extends StatelessWidget {
     required this.product,
     required this.onAdd,
     this.quantityInCart = 0,
+    this.showExactStock = true,
   });
 
   final ProductModel product;
   final int quantityInCart;
   final VoidCallback onAdd;
+  final bool showExactStock;
 
   @override
   Widget build(BuildContext context) {
-    final isOutOfStock = product.stock <= 0;
+    final isOutOfStock = showExactStock ? product.stock <= 0 : !product.available;
     final isSelected = quantityInCart > 0;
 
     return Card(
@@ -53,7 +55,11 @@ class ProductGridCard extends StatelessWidget {
                       Positioned(
                         top: 6,
                         left: 6,
-                        child: _StockBadge(stock: product.stock),
+                        child: _StockBadge(
+                          stock: product.stock,
+                          showExactStock: showExactStock,
+                          available: product.available,
+                        ),
                       ),
                       if (isSelected)
                         Positioned(
@@ -101,14 +107,20 @@ class ProductGridCard extends StatelessWidget {
 }
 
 class _StockBadge extends StatelessWidget {
-  const _StockBadge({required this.stock});
+  const _StockBadge({
+    required this.stock,
+    this.showExactStock = true,
+    this.available = true,
+  });
 
   final int stock;
+  final bool showExactStock;
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
-    final isOutOfStock = stock <= 0;
-    final isLowStock = stock > 0 && stock <= 5;
+    final isOutOfStock = showExactStock ? stock <= 0 : !available;
+    final isLowStock = showExactStock && stock > 0 && stock <= 5;
 
     final backgroundColor = isOutOfStock
         ? AppColors.dangerSurface
@@ -122,6 +134,12 @@ class _StockBadge extends StatelessWidget {
         ? AppColors.warning
         : AppColors.success;
 
+    final label = isOutOfStock
+        ? 'Habis'
+        : showExactStock
+        ? 'Stok: $stock'
+        : 'Tersedia';
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -129,7 +147,7 @@ class _StockBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        isOutOfStock ? 'Habis' : 'Stok: $stock',
+        label,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,

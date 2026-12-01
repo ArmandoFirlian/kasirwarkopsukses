@@ -100,7 +100,9 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                     _OmsetSummaryCard(
                       title: 'Total Omset Hari Ini',
                       omset: report?.totalOmset ?? 0,
-                      subtitle: report != null ? 'Tanggal: ${report.date}' : null,
+                      subtitle: report != null
+                          ? 'Tanggal: ${report.date}'
+                          : null,
                     ),
                     const SizedBox(height: 14),
                     Card(

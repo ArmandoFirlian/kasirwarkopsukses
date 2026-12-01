@@ -266,8 +266,9 @@ class _PosShellScreenState extends State<PosShellScreen> {
 
     final pages = <Widget>[
       const PosScreen(),
-      if (isAdmin) const ProductManagementScreen(),
-      if (isAdmin) const DailyReportScreen(),
+      if (isAdmin)
+        ProductManagementScreen(onBackToMenu: () => _onTabSelected(0)),
+      if (isAdmin) DailyReportScreen(onBackToMenu: () => _onTabSelected(0)),
     ];
 
     final safeIndex = _selectedIndex < pages.length ? _selectedIndex : 0;

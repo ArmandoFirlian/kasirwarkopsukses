@@ -50,7 +50,9 @@ class _CustomerShellScreenState extends State<CustomerShellScreen> {
       CustomerMenuScreen(
         onOrderTracked: () => setState(() => _selectedIndex = 1),
       ),
-      const CustomerOrdersScreen(),
+      CustomerOrdersScreen(
+        onBackToMenu: () => setState(() => _selectedIndex = 0),
+      ),
     ];
     final currentPage = pages[_selectedIndex];
 

@@ -9,7 +9,9 @@ import '../../../providers/product_provider.dart';
 
 /// Halaman manajemen katalog menu dan stok produk (Admin).
 class ProductManagementScreen extends StatefulWidget {
-  const ProductManagementScreen({super.key});
+  const ProductManagementScreen({super.key, this.onBackToMenu});
+
+  final VoidCallback? onBackToMenu;
 
   @override
   State<ProductManagementScreen> createState() =>
@@ -106,6 +108,13 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onBackToMenu != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Kembali ke Menu',
+                onPressed: widget.onBackToMenu,
+              )
+            : null,
         title: const Text('Kelola Menu & Stok'),
         actions: [
           Padding(
@@ -199,9 +208,7 @@ class _FilterChipItem extends StatelessWidget {
         fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
         color: selected ? AppColors.primaryDark : AppColors.textSecondary,
       ),
-      side: BorderSide(
-        color: selected ? AppColors.primary : AppColors.border,
-      ),
+      side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       showCheckmark: false,
     );
@@ -270,7 +277,10 @@ class _ProductListItem extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.edit_outlined, color: AppColors.textPrimary),
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.textPrimary,
+              ),
               onPressed: onEdit,
             ),
             if (product.isActive)

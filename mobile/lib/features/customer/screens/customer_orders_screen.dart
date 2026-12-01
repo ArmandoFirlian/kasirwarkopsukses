@@ -8,7 +8,9 @@ import '../../../providers/customer_provider.dart';
 
 /// Halaman pelacakan nomor pemesanan pelanggan (`WS-XXXXXX`) dan statusnya.
 class CustomerOrdersScreen extends StatefulWidget {
-  const CustomerOrdersScreen({super.key});
+  const CustomerOrdersScreen({super.key, this.onBackToMenu});
+
+  final VoidCallback? onBackToMenu;
 
   @override
   State<CustomerOrdersScreen> createState() => _CustomerOrdersScreenState();
@@ -63,6 +65,13 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onBackToMenu != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Kembali ke Menu',
+                onPressed: widget.onBackToMenu,
+              )
+            : null,
         title: const Text('Pesanan Saya'),
         actions: [
           IconButton(

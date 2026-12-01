@@ -11,7 +11,9 @@ enum _ReportPeriod { daily, monthly }
 
 /// Halaman ringkasan omset harian & bulanan beserta 5 menu terlaris (Admin).
 class DailyReportScreen extends StatefulWidget {
-  const DailyReportScreen({super.key});
+  const DailyReportScreen({super.key, this.onBackToMenu});
+
+  final VoidCallback? onBackToMenu;
 
   @override
   State<DailyReportScreen> createState() => _DailyReportScreenState();
@@ -60,6 +62,13 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onBackToMenu != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Kembali ke Menu',
+                onPressed: widget.onBackToMenu,
+              )
+            : null,
         title: const Text('Laporan Harian'),
         actions: [
           IconButton(

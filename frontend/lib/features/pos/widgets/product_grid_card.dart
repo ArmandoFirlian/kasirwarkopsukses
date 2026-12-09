@@ -88,6 +88,8 @@ class ProductGridCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       CurrencyFormatter.format(product.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
@@ -95,6 +97,7 @@ class ProductGridCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   _AddButton(isOutOfStock: isOutOfStock),
                 ],
               ),

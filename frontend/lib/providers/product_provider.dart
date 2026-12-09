@@ -17,6 +17,7 @@ class ProductProvider extends ChangeNotifier {
     ProductModel(
       id: 3,
       name: 'Roti Bakar Coklat Keju',
+      categoryName: 'Makanan',
       price: 20000,
       stock: 12,
     ),

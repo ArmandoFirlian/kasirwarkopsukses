@@ -122,7 +122,7 @@ class _CustomerMenuScreenState extends State<CustomerMenuScreen> {
     );
   }
 
-  Widget _buildCatalog(BuildContext context, {required int crossAxisCount}) {
+  Widget _buildCatalog(BuildContext context) {
     final customer = context.watch<CustomerProvider>();
     final products = customer.filteredMenu;
 
@@ -162,36 +162,42 @@ class _CustomerMenuScreenState extends State<CustomerMenuScreen> {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-          child: Row(
-            children: MenuCategory.values.map((category) {
-              final isSelected = category == customer.selectedCategory;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(category.label),
-                  selected: isSelected,
-                  onSelected: (_) => customer.setCategory(category),
-                  selectedColor: AppColors.primaryLight,
-                  backgroundColor: AppColors.surface,
-                  showCheckmark: false,
-                  side: BorderSide(
-                    color: isSelected ? AppColors.primary : AppColors.border,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: Row(
+              children: MenuCategory.values.map((category) {
+                final isSelected = category == customer.selectedCategory;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(category.label),
+                    selected: isSelected,
+                    onSelected: (_) => customer.setCategory(category),
+                    selectedColor: AppColors.primaryLight,
+                    backgroundColor: AppColors.surface,
+                    showCheckmark: false,
+                    side: BorderSide(
+                      color: isSelected ? AppColors.primary : AppColors.border,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: isSelected
+                          ? AppColors.primaryDark
+                          : AppColors.textSecondary,
+                    ),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected
-                        ? AppColors.primaryDark
-                        : AppColors.textSecondary,
-                  ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
         ),
         if (customer.isDemoMode)
@@ -227,26 +233,33 @@ class _CustomerMenuScreenState extends State<CustomerMenuScreen> {
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 )
-              : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.82,
-                  ),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    final product = products[index];
-                    final match = customer.cart.where(
-                      (e) => e.product.id == product.id,
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = ResponsiveLayout.calculateGridColumns(
+                      constraints.maxWidth,
                     );
-                    final qty = match.isEmpty ? 0 : match.first.quantity;
-                    return ProductGridCard(
-                      product: product,
-                      quantityInCart: qty,
-                      showExactStock: false,
-                      onAdd: () => customer.addToCart(product),
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: ResponsiveLayout.gridTileExtent,
+                      ),
+                      itemCount: products.length,
+                      itemBuilder: (context, index) {
+                        final product = products[index];
+                        final match = customer.cart.where(
+                          (e) => e.product.id == product.id,
+                        );
+                        final qty = match.isEmpty ? 0 : match.first.quantity;
+                        return ProductGridCard(
+                          product: product,
+                          quantityInCart: qty,
+                          showExactStock: false,
+                          onAdd: () => customer.addToCart(product),
+                        );
+                      },
                     );
                   },
                 ),
@@ -264,7 +277,7 @@ class _CustomerMenuScreenState extends State<CustomerMenuScreen> {
         children: [
           Padding(
             padding: EdgeInsets.only(bottom: customer.totalItems > 0 ? 84 : 0),
-            child: _buildCatalog(context, crossAxisCount: 2),
+            child: _buildCatalog(context),
           ),
           if (customer.totalItems > 0)
             Positioned(
@@ -326,12 +339,9 @@ class _CustomerMenuScreenState extends State<CustomerMenuScreen> {
       ),
       landscape: Row(
         children: [
-          Expanded(
-            flex: 65,
-            child: _buildCatalog(context, crossAxisCount: 4),
-          ),
+          Expanded(child: _buildCatalog(context)),
           SizedBox(
-            width: 350,
+            width: ResponsiveLayout.sidePanelWidth,
             child: _CustomerSideOrderPanel(
               onOrderCreated: (order) => _showOrderTicketDialog(context, order),
             ),

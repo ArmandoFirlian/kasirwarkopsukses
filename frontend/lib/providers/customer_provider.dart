@@ -14,7 +14,13 @@ class CustomerProvider extends ChangeNotifier {
   static const List<ProductModel> _demoMenu = [
     ProductModel(id: 1, name: 'Kopi Susu Aren', price: 18000, stock: 99),
     ProductModel(id: 2, name: 'Indomie Special Telur', price: 16000, stock: 99),
-    ProductModel(id: 3, name: 'Roti Bakar Coklat Keju', price: 20000, stock: 99),
+    ProductModel(
+      id: 3,
+      name: 'Roti Bakar Coklat Keju',
+      categoryName: 'Makanan',
+      price: 20000,
+      stock: 99,
+    ),
     ProductModel(id: 4, name: 'Es Teh Manis Jumbo', price: 8000, stock: 99),
     ProductModel(id: 5, name: 'Pisang Goreng Crispy', price: 15000, stock: 99),
     ProductModel(id: 6, name: 'Kopi Tubruk Gayo', price: 14000, stock: 99),

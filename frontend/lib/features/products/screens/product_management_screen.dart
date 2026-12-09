@@ -127,58 +127,65 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                _FilterChipItem(
-                  label: 'Aktif',
-                  selected: _filter == StockFilter.all,
-                  onSelected: () => _onFilterChanged(StockFilter.all),
-                ),
-                const SizedBox(width: 8),
-                _FilterChipItem(
-                  label: 'Stok Menipis',
-                  selected: _filter == StockFilter.lowStock,
-                  onSelected: () => _onFilterChanged(StockFilter.lowStock),
-                ),
-                const SizedBox(width: 8),
-                _FilterChipItem(
-                  label: 'Nonaktif',
-                  selected: _filter == StockFilter.inactive,
-                  onSelected: () => _onFilterChanged(StockFilter.inactive),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: provider.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : displayedProducts.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Tidak ada menu pada filter ini',
-                      style: TextStyle(color: AppColors.textSecondary),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    _FilterChipItem(
+                      label: 'Aktif',
+                      selected: _filter == StockFilter.all,
+                      onSelected: () => _onFilterChanged(StockFilter.all),
                     ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: displayedProducts.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final product = displayedProducts[index];
-                      return _ProductListItem(
-                        product: product,
-                        onEdit: () =>
-                            _showProductForm(context, existing: product),
-                        onDelete: () => _confirmDeactivate(context, product),
-                      );
-                    },
-                  ),
+                    const SizedBox(width: 8),
+                    _FilterChipItem(
+                      label: 'Stok Menipis',
+                      selected: _filter == StockFilter.lowStock,
+                      onSelected: () => _onFilterChanged(StockFilter.lowStock),
+                    ),
+                    const SizedBox(width: 8),
+                    _FilterChipItem(
+                      label: 'Nonaktif',
+                      selected: _filter == StockFilter.inactive,
+                      onSelected: () => _onFilterChanged(StockFilter.inactive),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: provider.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : displayedProducts.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Tidak ada menu pada filter ini',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: displayedProducts.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final product = displayedProducts[index];
+                          return _ProductListItem(
+                            product: product,
+                            onEdit: () =>
+                                _showProductForm(context, existing: product),
+                            onDelete: () =>
+                                _confirmDeactivate(context, product),
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

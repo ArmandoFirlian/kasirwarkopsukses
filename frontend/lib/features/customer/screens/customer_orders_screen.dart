@@ -81,63 +81,70 @@ class _CustomerOrdersScreenState extends State<CustomerOrdersScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _codeCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      hintText: 'Lacak kode pesanan (mis. WS-XXXXXX)',
-                      prefixIcon: Icon(Icons.confirmation_number_outlined),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _codeCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          hintText: 'Lacak kode pesanan (mis. WS-XXXXXX)',
+                          prefixIcon: Icon(Icons.confirmation_number_outlined),
+                        ),
+                        onSubmitted: (_) => _trackCode(),
+                      ),
                     ),
-                    onSubmitted: (_) => _trackCode(),
-                  ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _tracking ? null : _trackCode,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(76, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: _tracking
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Text('Cek'),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _tracking ? null : _trackCode,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(76, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: _tracking
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                const SizedBox(height: 14),
+                Expanded(
+                  child: orders.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Belum ada pesanan.\nPesan menu terlebih dahulu atau masukkan kode pesanan.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.textSecondary),
                           ),
                         )
-                      : const Text('Cek'),
+                      : ListView.separated(
+                          itemCount: orders.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) =>
+                              _CustomerOrderTicketCard(order: orders[index]),
+                        ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Expanded(
-              child: orders.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Belum ada pesanan.\nPesan menu terlebih dahulu atau masukkan kode pesanan.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: orders.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) =>
-                          _CustomerOrderTicketCard(order: orders[index]),
-                    ),
-            ),
-          ],
+          ),
         ),
       ),
     );

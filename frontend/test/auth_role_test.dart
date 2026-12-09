@@ -545,6 +545,86 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
+  testWidgets(
+    'CustomerShellScreen renders desktop side order panel in landscape',
+    (WidgetTester tester) async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/public/menu')) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  'id': 3,
+                  'name': 'Nasi Telur Sukses',
+                  'price': 16000,
+                  'available': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/public/orders')) {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'order_code': 'WS-777888',
+                'status': 'pending',
+                'customer_name': 'Budi Desktop',
+                'payment_method': 'cash',
+                'total_price': 16000,
+                'items': [
+                  {
+                    'name': 'Nasi Telur Sukses',
+                    'quantity': 1,
+                    'price': 16000,
+                    'subtotal': 16000,
+                  },
+                ],
+              },
+            }),
+            201,
+          );
+        }
+        return http.Response(jsonEncode({'data': []}), 200);
+      });
+
+      final api = ApiService(client: mockClient);
+      final auth = AuthProvider();
+      await auth.enterCustomerMode();
+
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<CustomerProvider>(
+              create: (_) => CustomerProvider(apiService: api),
+            ),
+          ],
+          child: const MaterialApp(home: CustomerShellScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pesanan Saya (0)'), findsOneWidget);
+      expect(find.text('Pesan Sekarang →'), findsNothing);
+
+      await tester.tap(find.text('Nasi Telur Sukses'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pesanan Saya (1)'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'Budi Desktop');
+      await tester.tap(find.text('Kirim Pesanan & Dapatkan Nomor'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nomor Pemesanan Anda'), findsOneWidget);
+      expect(find.text('WS-777888'), findsOneWidget);
+
+      await tester.binding.setSurfaceSize(null);
+    },
+  );
+
   test('ApiConstants.resolveBaseUrl respects overrideUrl and local defaults', () {
     expect(
       ApiConstants.resolveBaseUrl(

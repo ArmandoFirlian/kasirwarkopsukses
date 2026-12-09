@@ -259,72 +259,323 @@ class _CustomerMenuScreenState extends State<CustomerMenuScreen> {
   Widget build(BuildContext context) {
     final customer = context.watch<CustomerProvider>();
 
-    return Stack(
-      children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: customer.totalItems > 0 ? 84 : 0),
-          child: ResponsiveLayout(
-            portrait: _buildCatalog(context, crossAxisCount: 2),
-            landscape: _buildCatalog(context, crossAxisCount: 4),
+    return ResponsiveLayout(
+      portrait: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.only(bottom: customer.totalItems > 0 ? 84 : 0),
+            child: _buildCatalog(context, crossAxisCount: 2),
           ),
-        ),
-        if (customer.totalItems > 0)
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 12,
-            child: Material(
-              elevation: 6,
-              borderRadius: BorderRadius.circular(16),
-              color: AppColors.slateRail,
-              child: InkWell(
-                onTap: () => _openOrderSheet(context),
+          if (customer.totalItems > 0)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: Material(
+                elevation: 6,
                 borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 15,
-                        backgroundColor: AppColors.primary,
-                        child: Text(
-                          '${customer.totalItems}',
-                          style: const TextStyle(
+                color: AppColors.slateRail,
+                child: InkWell(
+                  onTap: () => _openOrderSheet(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 15,
+                          backgroundColor: AppColors.primary,
+                          child: Text(
+                            '${customer.totalItems}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            CurrencyFormatter.format(customer.subtotal),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'Pesan Sekarang →',
+                          style: TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             fontSize: 13,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          CurrencyFormatter.format(customer.subtotal),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                      const Text(
-                        'Pesan Sekarang →',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
+        ],
+      ),
+      landscape: Row(
+        children: [
+          Expanded(
+            flex: 65,
+            child: _buildCatalog(context, crossAxisCount: 4),
           ),
-      ],
+          SizedBox(
+            width: 350,
+            child: _CustomerSideOrderPanel(
+              onOrderCreated: (order) => _showOrderTicketDialog(context, order),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerSideOrderPanel extends StatefulWidget {
+  const _CustomerSideOrderPanel({required this.onOrderCreated});
+
+  final ValueChanged<PublicOrderModel> onOrderCreated;
+
+  @override
+  State<_CustomerSideOrderPanel> createState() =>
+      _CustomerSideOrderPanelState();
+}
+
+class _CustomerSideOrderPanelState extends State<_CustomerSideOrderPanel> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final customer = context.read<CustomerProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final order = await customer.submitOrder(_nameCtrl.text);
+      if (!mounted) return;
+      _nameCtrl.clear();
+      widget.onOrderCreated(order);
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final customer = context.watch<CustomerProvider>();
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(left: BorderSide(color: AppColors.border)),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Pesanan Saya (${customer.totalItems})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (customer.cart.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.danger,
+                    ),
+                    tooltip: 'Kosongkan Keranjang',
+                    onPressed: customer.clearCart,
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppColors.border),
+          Expanded(
+            child: customer.cart.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                        'Belum ada menu dipilih',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: customer.cart.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final item = customer.cart[index];
+                      return Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.product.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    CurrencyFormatter.format(item.subtotal),
+                                    style: const TextStyle(
+                                      color: AppColors.primaryDark,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.remove_circle_outline,
+                                size: 20,
+                              ),
+                              onPressed: () =>
+                                  customer.updateQuantity(item.product.id, -1),
+                            ),
+                            Text(
+                              '${item.quantity}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.add_circle_outline,
+                                size: 20,
+                              ),
+                              onPressed: () =>
+                                  customer.updateQuantity(item.product.id, 1),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Pemesan / Nomor Meja',
+                      hintText: 'Contoh: Budi - Meja 3',
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Nama pemesan wajib diisi'
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  SegmentedButton<PaymentMethod>(
+                    segments: PaymentMethod.values
+                        .map(
+                          (m) => ButtonSegment(value: m, label: Text(m.label)),
+                        )
+                        .toList(),
+                    selected: {customer.paymentMethod},
+                    onSelectionChanged: (set) =>
+                        customer.setPaymentMethod(set.first),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Total Pembayaran',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ),
+                      Text(
+                        CurrencyFormatter.format(customer.subtotal),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: customer.isSubmitting || customer.cart.isEmpty
+                        ? null
+                        : _submit,
+                    child: customer.isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text(
+                            'Kirim Pesanan & Dapatkan Nomor',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

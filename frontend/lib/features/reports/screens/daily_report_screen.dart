@@ -87,103 +87,110 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SegmentedButton<_ReportPeriod>(
-                    segments: const [
-                      ButtonSegment(
-                        value: _ReportPeriod.daily,
-                        label: Text('Harian'),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 860),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SegmentedButton<_ReportPeriod>(
+                        segments: const [
+                          ButtonSegment(
+                            value: _ReportPeriod.daily,
+                            label: Text('Harian'),
+                          ),
+                          ButtonSegment(
+                            value: _ReportPeriod.monthly,
+                            label: Text('Bulanan'),
+                          ),
+                        ],
+                        selected: {_period},
+                        onSelectionChanged: (set) =>
+                            _onPeriodChanged(set.first),
                       ),
-                      ButtonSegment(
-                        value: _ReportPeriod.monthly,
-                        label: Text('Bulanan'),
-                      ),
-                    ],
-                    selected: {_period},
-                    onSelectionChanged: (set) => _onPeriodChanged(set.first),
-                  ),
-                  const SizedBox(height: 14),
-                  if (_period == _ReportPeriod.daily) ...[
-                    _OmsetSummaryCard(
-                      title: 'Total Omset Hari Ini',
-                      omset: report?.totalOmset ?? 0,
-                      subtitle: report != null
-                          ? 'Tanggal: ${report.date}'
-                          : null,
-                    ),
-                    const SizedBox(height: 14),
-                    Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: ListTile(
-                        onTap: () => _openTransactionHistory(context, report),
-                        leading: const Icon(
-                          Icons.receipt_long,
-                          color: AppColors.primary,
+                      const SizedBox(height: 14),
+                      if (_period == _ReportPeriod.daily) ...[
+                        _OmsetSummaryCard(
+                          title: 'Total Omset Hari Ini',
+                          omset: report?.totalOmset ?? 0,
+                          subtitle: report != null
+                              ? 'Tanggal: ${report.date}'
+                              : null,
                         ),
-                        title: const Text(
-                          'Total Transaksi',
-                          style: TextStyle(fontWeight: FontWeight.w500),
+                        const SizedBox(height: 14),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            onTap: () =>
+                                _openTransactionHistory(context, report),
+                            leading: const Icon(
+                              Icons.receipt_long,
+                              color: AppColors.primary,
+                            ),
+                            title: const Text(
+                              'Total Transaksi',
+                              style: TextStyle(fontWeight: FontWeight.w500),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${report?.totalTransactions ?? 0} Order',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.chevron_right,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${report?.totalTransactions ?? 0} Order',
+                        if (report != null &&
+                            report.byPaymentMethod.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _PaymentMethodBreakdownCard(
+                            methods: report.byPaymentMethod,
+                          ),
+                        ],
+                      ] else ...[
+                        _OmsetSummaryCard(
+                          title: 'Total Omset Bulan Ini',
+                          omset: monthly?.totalOmset ?? 0,
+                          subtitle: monthly != null
+                              ? 'Bulan: ${monthly.month}'
+                              : null,
+                        ),
+                        const SizedBox(height: 14),
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(
+                              Icons.receipt_long,
+                              color: AppColors.primary,
+                            ),
+                            title: const Text(
+                              'Total Transaksi Bulan Ini',
+                              style: TextStyle(fontWeight: FontWeight.w500),
+                            ),
+                            trailing: Text(
+                              '${monthly?.totalTransactions ?? 0} Order',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.chevron_right,
-                              color: AppColors.textSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (report != null &&
-                        report.byPaymentMethod.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _PaymentMethodBreakdownCard(
-                        methods: report.byPaymentMethod,
-                      ),
-                    ],
-                  ] else ...[
-                    _OmsetSummaryCard(
-                      title: 'Total Omset Bulan Ini',
-                      omset: monthly?.totalOmset ?? 0,
-                      subtitle: monthly != null
-                          ? 'Bulan: ${monthly.month}'
-                          : null,
-                    ),
-                    const SizedBox(height: 14),
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(
-                          Icons.receipt_long,
-                          color: AppColors.primary,
-                        ),
-                        title: const Text(
-                          'Total Transaksi Bulan Ini',
-                          style: TextStyle(fontWeight: FontWeight.w500),
-                        ),
-                        trailing: Text(
-                          '${monthly?.totalTransactions ?? 0} Order',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    _TopSellingCard(items: monthly?.topItems ?? const []),
-                  ],
-                ],
+                        const SizedBox(height: 14),
+                        _TopSellingCard(items: monthly?.topItems ?? const []),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
     );

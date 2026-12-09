@@ -1,12 +1,12 @@
 {
-    "name": "kasir_warkop_mobile",
-    "short_name": "kasir_warkop_mobile",
+    "name": "Kasir Warkop Sukses",
+    "short_name": "Warkop POS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F8F9FB",
+    "theme_color": "#4F46E5",
+    "description": "Aplikasi POS & Pemesanan Mandiri Warkop Sukses.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

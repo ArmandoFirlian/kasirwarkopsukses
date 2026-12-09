@@ -14,6 +14,9 @@ import 'providers/product_provider.dart';
 import 'providers/report_provider.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSize = 40;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 20 << 20;
   runApp(const KasirWarkopApp());
 }
 

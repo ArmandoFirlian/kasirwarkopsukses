@@ -14,27 +14,59 @@ class TransactionService
      * Transaksi langsung di kasir (POS). Pembayaran divalidasi sebelum apa pun disimpan,
      * dan semua galat dilempar sebagai exception sehingga DB::transaction rollback (KNF-04).
      */
-    public function createPos(array $items, int $payAmount, string $method, ?int $userId): Transaction
-    {
-        return DB::transaction(function () use ($items, $payAmount, $method, $userId) {
-            [$lines, $total] = $this->reserveStock($items);
+    public function createPos(
+        array $items,
+        int $payAmount,
+        string $method,
+        ?int $userId,
+        ?string $clientRef = null
+    ): Transaction {
+        $normalizedRef = ($clientRef !== null && trim($clientRef) !== '') ? trim($clientRef) : null;
 
-            if ($payAmount < $total) {
-                throw ApiException::unprocessable('Uang pembayaran kurang', [
-                    'pay_amount' => ["Total Rp{$total}, dibayar Rp{$payAmount}"],
+        if ($normalizedRef !== null) {
+            $existing = Transaction::where('client_ref', $normalizedRef)
+                ->with(['details.product', 'user:id,name'])
+                ->first();
+
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        try {
+            return DB::transaction(function () use ($items, $payAmount, $method, $userId, $normalizedRef) {
+                [$lines, $total] = $this->reserveStock($items);
+
+                if ($payAmount < $total) {
+                    throw ApiException::unprocessable('Uang pembayaran kurang', [
+                        'pay_amount' => ["Total Rp{$total}, dibayar Rp{$payAmount}"],
+                    ]);
+                }
+
+                return $this->persist($lines, [
+                    'client_ref' => $normalizedRef,
+                    'total_price' => $total,
+                    'pay_amount' => $payAmount,
+                    'change_amount' => $payAmount - $total,
+                    'payment_method' => $method,
+                    'source' => Transaction::SOURCE_POS,
+                    'status' => Transaction::STATUS_COMPLETED,
+                    'user_id' => $userId,
                 ]);
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            if ($normalizedRef !== null) {
+                $existing = Transaction::where('client_ref', $normalizedRef)
+                    ->with(['details.product', 'user:id,name'])
+                    ->first();
+
+                if ($existing) {
+                    return $existing;
+                }
             }
 
-            return $this->persist($lines, [
-                'total_price' => $total,
-                'pay_amount' => $payAmount,
-                'change_amount' => $payAmount - $total,
-                'payment_method' => $method,
-                'source' => Transaction::SOURCE_POS,
-                'status' => Transaction::STATUS_COMPLETED,
-                'user_id' => $userId,
-            ]);
-        });
+            throw $e;
+        }
     }
 
     /**

@@ -17,6 +17,7 @@ class ProductModel {
     required this.price,
     required this.stock,
     this.categoryId,
+    this.categoryName,
     this.isActive = true,
     this.imageUrl,
     this.imageAsset,
@@ -27,6 +28,7 @@ class ProductModel {
     return ProductModel(
       id: (json['id'] as num).toInt(),
       categoryId: (json['category_id'] as num?)?.toInt(),
+      categoryName: _parseCategoryName(json),
       name: json['name'] as String,
       price: (json['price'] as num).toInt(),
       stock: (json['stock'] as num).toInt(),
@@ -40,11 +42,32 @@ class ProductModel {
     final isAvailable = json['available'] as bool? ?? true;
     return ProductModel(
       id: (json['id'] as num).toInt(),
+      categoryId: (json['category_id'] as num?)?.toInt(),
+      categoryName: _parseCategoryName(json),
       name: json['name'] as String,
       price: (json['price'] as num).toInt(),
       stock: isAvailable ? 99 : 0,
       available: isAvailable,
     );
+  }
+
+  /// Membaca `json['category']?['name'] ?? json['category']` secara aman
+  /// baik saat `category` berupa objek Map maupun String.
+  static String? _parseCategoryName(Map<String, dynamic> json) {
+    final raw = json['category'];
+    if (raw is Map) {
+      final nested = raw['name'] ?? raw['slug'];
+      if (nested is String && nested.trim().isNotEmpty) {
+        return nested.trim();
+      }
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      return raw.trim();
+    }
+    final alt = json['category_name'];
+    if (alt is String && alt.trim().isNotEmpty) {
+      return alt.trim();
+    }
+    return null;
   }
 
   /// Urutan prioritas pencocokan kata kunci ke gambar lokal di `assets/images/`.
@@ -54,35 +77,40 @@ class ProductModel {
     (['roti'], 'assets/images/roti_bakar.jpg'),
     (['teh'], 'assets/images/es_teh_jumbo.jpg'),
     (['pisang'], 'assets/images/pisang_goreng.jpg'),
-    (['tubruk', 'kopi', 'coffee', 'americano', 'moccacino', 'latte'], 'assets/images/kopi_tubruk.jpg'),
+    (
+      ['tubruk', 'kopi', 'coffee', 'americano', 'moccacino', 'latte'],
+      'assets/images/kopi_tubruk.jpg',
+    ),
     (['cireng'], 'assets/images/cireng_rujak.jpg'),
     (['matcha'], 'assets/images/matcha_latte.jpg'),
   ];
 
+  /// Kata kunci minuman dicek lebih dulu sebelum makanan (fallback saat `category` API kosong).
   static const List<String> _drinkPriorityKeywords = [
     'wedang',
     'kopi',
     'coffee',
     'teh',
+    'coklat',
     'matcha',
     'latte',
     'americano',
     'moccacino',
-    'coklat',
     'red velvet',
-    'caramel',
-    'butterscotch',
     'vanilla',
+    'butterscotch',
+    'salted caramel',
     'hazelnut',
     'gula aren',
-    'signature',
-    'red kiss',
-    'cinna-pine',
+    'banana',
     'amelcie',
     'amestro',
+    'cinna-pine',
+    'red kiss',
     'roma',
+    'signature keycu',
     'mount blanc',
-    'banana',
+    'ciggaretess',
   ];
 
   static const List<String> _foodKeywords = [
@@ -91,22 +119,20 @@ class ProductModel {
     'indomie',
     'omelet',
     'telur',
-    'pangsit',
-    'roti',
+    'roti goreng',
+    'roti bakar',
     'pisang',
-    'fries',
+    'dimsum',
+    'pangsit',
+    'french fries',
     'kentang',
     'cheesecake',
-    'dimsum',
     'cireng',
-    'ayam',
-    'sosis',
-    'bakso',
-    'snack',
   ];
 
   final int id;
   final int? categoryId;
+  final String? categoryName;
   final String name;
   final int price;
   final int stock;
@@ -115,18 +141,38 @@ class ProductModel {
   final String? imageAsset;
   final bool available;
 
-  /// Mengelompokkan produk menjadi Makanan atau Minuman berdasarkan `categoryId`
-  /// (jika tersedia) atau nama menu warkop.
+  /// Mengelompokkan produk menjadi Makanan atau Minuman dengan prioritas:
+  /// 1. Field `category` dari JSON API (`json['category']?['name'] ?? json['category']`)
+  /// 2. `categoryId` (jika dikirim tanpa objek `category`)
+  /// 3. Fallback deteksi kata kunci nama menu (minuman lebih dulu sebelum makanan)
   MenuCategory get resolvedCategory {
+    final rawCategory = categoryName?.trim().toLowerCase();
+    if (rawCategory != null && rawCategory.isNotEmpty) {
+      if (rawCategory.contains('minum') ||
+          rawCategory.contains('drink') ||
+          rawCategory.contains('beverage') ||
+          rawCategory.contains('coffee') ||
+          rawCategory.contains('kopi')) {
+        return MenuCategory.drink;
+      }
+      if (rawCategory.contains('makan') ||
+          rawCategory.contains('food') ||
+          rawCategory.contains('snack') ||
+          rawCategory.contains('cemilan') ||
+          rawCategory.contains('camilan')) {
+        return MenuCategory.food;
+      }
+      if (rawCategory.contains('lain') ||
+          rawCategory.contains('rokok') ||
+          rawCategory.contains('other')) {
+        return MenuCategory.all;
+      }
+    }
+
     if (categoryId == 1) return MenuCategory.food;
     if (categoryId == 2) return MenuCategory.drink;
 
     final lower = name.toLowerCase();
-    // Produk non-konsumsi (mis. rokok) hanya tampil di "Semua"
-    if (lower.contains('ciggaret') || lower.contains('rokok')) {
-      return MenuCategory.all;
-    }
-    // Cek minuman prioritas terlebih dulu (mis. "Wedang Jahe Roti")
     if (_drinkPriorityKeywords.any(lower.contains)) {
       return MenuCategory.drink;
     }
@@ -152,6 +198,7 @@ class ProductModel {
   ProductModel copyWith({
     int? id,
     int? categoryId,
+    String? categoryName,
     String? name,
     int? price,
     int? stock,
@@ -163,6 +210,7 @@ class ProductModel {
     return ProductModel(
       id: id ?? this.id,
       categoryId: categoryId ?? this.categoryId,
+      categoryName: categoryName ?? this.categoryName,
       name: name ?? this.name,
       price: price ?? this.price,
       stock: stock ?? this.stock,

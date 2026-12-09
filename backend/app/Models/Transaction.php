@@ -21,8 +21,8 @@ class Transaction extends Model
     ];
 
     protected $fillable = [
-        'invoice_number', 'total_price', 'pay_amount', 'change_amount', 'payment_method',
-        'source', 'status', 'order_code', 'customer_name', 'user_id',
+        'client_ref', 'invoice_number', 'total_price', 'pay_amount', 'change_amount',
+        'payment_method', 'source', 'status', 'order_code', 'customer_name', 'user_id',
     ];
 
     protected function casts(): array

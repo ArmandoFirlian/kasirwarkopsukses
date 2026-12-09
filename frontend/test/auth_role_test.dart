@@ -6,13 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kasir_warkop_mobile/core/constants/api_constants.dart';
+import 'package:kasir_warkop_mobile/core/widgets/responsive_layout.dart';
 import 'package:kasir_warkop_mobile/data/models/daily_report_model.dart';
 import 'package:kasir_warkop_mobile/data/models/product_model.dart';
 import 'package:kasir_warkop_mobile/data/models/transaction_model.dart';
 import 'package:kasir_warkop_mobile/data/services/api_service.dart';
 import 'package:kasir_warkop_mobile/data/services/auth_service.dart';
+import 'package:kasir_warkop_mobile/data/services/product_category_store.dart';
 import 'package:kasir_warkop_mobile/features/auth/screens/login_screen.dart';
 import 'package:kasir_warkop_mobile/features/customer/screens/customer_shell_screen.dart';
+import 'package:kasir_warkop_mobile/features/products/screens/product_management_screen.dart';
 import 'package:kasir_warkop_mobile/features/shell/pos_shell_screen.dart';
 import 'package:kasir_warkop_mobile/providers/auth_provider.dart';
 import 'package:kasir_warkop_mobile/providers/customer_provider.dart';
@@ -398,31 +401,92 @@ void main() {
     expect(find.text('Email atau kata sandi salah'), findsOneWidget);
   });
 
-  test('ProductModel.resolvedCategory separates food and drinks', () {
-    const nasi = ProductModel(
-      id: 3,
-      name: 'Nasi Telur Sukses',
-      price: 16000,
-      stock: 20,
-    );
-    const dimsum = ProductModel(id: 43, name: 'Dimsum', price: 20000, stock: 20);
+  test('ProductModel prioritizes API category field before keyword fallback', () {
+    // 1. Objek category {'name': ...} dari API diprioritaskan di atas nama menu
+    final fromNestedObject = ProductModel.fromJson({
+      'id': 101,
+      'name': 'Kopi Spesial Unik',
+      'price': 18000,
+      'stock': 10,
+      'category': {'id': 5, 'name': 'Makanan Ringan'},
+    });
+    expect(fromNestedObject.categoryName, 'Makanan Ringan');
+    expect(fromNestedObject.resolvedCategory, MenuCategory.food);
+
+    // 2. String category langsung pada endpoint publik
+    final fromStringCategory = ProductModel.fromPublicJson({
+      'id': 102,
+      'name': 'Nasi Spesial Unik',
+      'price': 20000,
+      'available': true,
+      'category': 'Minuman Dingin',
+    });
+    expect(fromStringCategory.categoryName, 'Minuman Dingin');
+    expect(fromStringCategory.resolvedCategory, MenuCategory.drink);
+
+    // 3. Fallback kata kunci saat category dari backend masih null/kosong:
+    //    minuman dicek lebih dulu sebelum makanan
     const wedangRoti = ProductModel(
       id: 24,
       name: 'Wedang Jahe Roti',
       price: 15000,
       stock: 20,
     );
-    const signature = ProductModel(
+    const signatureKeycu = ProductModel(
       id: 1,
       name: 'Signature Keycu',
       price: 23000,
       stock: 19,
     );
+    const mountBlanc = ProductModel(
+      id: 40,
+      name: 'Mount Blanc',
+      price: 25000,
+      stock: 20,
+    );
+    const ciggaretess = ProductModel(
+      id: 45,
+      name: 'Ciggaretess Signature',
+      price: 25000,
+      stock: 20,
+    );
+    const nasi = ProductModel(
+      id: 3,
+      name: 'Nasi Telur Sukses',
+      price: 16000,
+      stock: 20,
+    );
+    const rotiGoreng = ProductModel(
+      id: 38,
+      name: 'Roti Goreng',
+      price: 15000,
+      stock: 19,
+    );
+    const dimsum = ProductModel(id: 43, name: 'Dimsum', price: 20000, stock: 20);
+    const cheesecake = ProductModel(
+      id: 42,
+      name: 'Cheesecake',
+      price: 15000,
+      stock: 20,
+    );
 
-    expect(nasi.resolvedCategory, MenuCategory.food);
-    expect(dimsum.resolvedCategory, MenuCategory.food);
     expect(wedangRoti.resolvedCategory, MenuCategory.drink);
-    expect(signature.resolvedCategory, MenuCategory.drink);
+    expect(signatureKeycu.resolvedCategory, MenuCategory.drink);
+    expect(mountBlanc.resolvedCategory, MenuCategory.drink);
+    expect(ciggaretess.resolvedCategory, MenuCategory.drink);
+    expect(nasi.resolvedCategory, MenuCategory.food);
+    expect(rotiGoreng.resolvedCategory, MenuCategory.food);
+    expect(dimsum.resolvedCategory, MenuCategory.food);
+    expect(cheesecake.resolvedCategory, MenuCategory.food);
+  });
+
+  test('ResponsiveLayout.calculateGridColumns scales columns from 2 upward', () {
+    expect(ResponsiveLayout.calculateGridColumns(320), 2);
+    expect(ResponsiveLayout.calculateGridColumns(390), 2);
+    expect(ResponsiveLayout.calculateGridColumns(580), 3);
+    expect(ResponsiveLayout.calculateGridColumns(760), 4);
+    expect(ResponsiveLayout.calculateGridColumns(950), 5);
+    expect(ResponsiveLayout.calculateGridColumns(1150), 6);
   });
 
   test('AuthProvider supports admin/admin and user/user credentials', () async {
@@ -622,6 +686,78 @@ void main() {
       expect(find.text('WS-777888'), findsOneWidget);
 
       await tester.binding.setSurfaceSize(null);
+    },
+  );
+
+  testWidgets(
+    'ProductManagementScreen allows adding menu with Kategori dropdown',
+    (WidgetTester tester) async {
+      Map<String, dynamic>? sentPayload;
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/categories')) {
+          return http.Response(jsonEncode({'message': 'Not Found'}), 404);
+        }
+        if (request.method == 'POST' && request.url.path.endsWith('/products')) {
+          sentPayload = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 99,
+                'category_id': null,
+                'name': sentPayload!['name'],
+                'price': sentPayload!['price'],
+                'stock': sentPayload!['stock'],
+                'is_active': true,
+              },
+            }),
+            201,
+          );
+        }
+        return http.Response(jsonEncode({'data': []}), 200);
+      });
+
+      final store = ProductCategoryStore();
+      final provider = ProductProvider(
+        apiService: ApiService(client: mockClient),
+        categoryStore: store,
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ProductProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: ProductManagementScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tambah'));
+      await tester.pumpAndSettle();
+
+      // Default dropdown kategori adalah Makanan, ubah ke Minuman lalu kembali ke Makanan
+      expect(find.text('Kategori'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButton<MenuCategory>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Minuman').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButton<MenuCategory>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Makanan').last);
+      await tester.pumpAndSettle();
+
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Seblak Spesial');
+      await tester.enterText(fields.at(1), '18000');
+      await tester.enterText(fields.at(2), '15');
+
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      expect(sentPayload?['name'], 'Seblak Spesial');
+      expect(sentPayload?.containsKey('category_id'), isFalse);
+      expect(provider.products, hasLength(1));
+      expect(provider.products.first.resolvedCategory, MenuCategory.food);
+      expect(find.textContaining('Makanan • Rp 18.000 • Stok: 15'), findsOneWidget);
     },
   );
 

@@ -273,7 +273,7 @@ class _ProductListItem extends StatelessWidget {
           ],
         ),
         subtitle: Text(
-          '${CurrencyFormatter.format(product.price)} • Stok: ${product.stock}',
+          '${product.resolvedCategory.label} • ${CurrencyFormatter.format(product.price)} • Stok: ${product.stock}',
           style: TextStyle(
             color: product.stock <= 5
                 ? AppColors.warning
@@ -316,6 +316,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _priceCtrl;
   late final TextEditingController _stockCtrl;
+  late MenuCategory _selectedCategory;
   late bool _isActive;
   bool _saving = false;
 
@@ -332,6 +333,10 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     _stockCtrl = TextEditingController(
       text: existing != null ? existing.stock.toString() : '',
     );
+    final initialCat = existing?.resolvedCategory;
+    _selectedCategory = initialCat == MenuCategory.drink
+        ? MenuCategory.drink
+        : MenuCategory.food;
     _isActive = existing?.isActive ?? true;
   }
 
@@ -363,6 +368,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     final payload = ProductModel(
       id: existing?.id ?? 0,
       categoryId: existing?.categoryId,
+      categoryName: _selectedCategory.label,
       name: _nameCtrl.text.trim(),
       price: int.parse(_priceCtrl.text),
       stock: int.parse(_stockCtrl.text),
@@ -410,6 +416,40 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
               decoration: const InputDecoration(labelText: 'Nama Menu'),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
+            ),
+            const SizedBox(height: 12),
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Kategori',
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<MenuCategory>(
+                  value: _selectedCategory,
+                  isExpanded: true,
+                  borderRadius: BorderRadius.circular(12),
+                  items: const [
+                    DropdownMenuItem(
+                      value: MenuCategory.food,
+                      child: Text('Makanan'),
+                    ),
+                    DropdownMenuItem(
+                      value: MenuCategory.drink,
+                      child: Text('Minuman'),
+                    ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (val) {
+                          if (val != null) {
+                            setState(() => _selectedCategory = val);
+                          }
+                        },
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(

@@ -17,8 +17,10 @@ class PublicOrderController extends Controller
 
     public function menu()
     {
-        $menu = Product::active()->orderBy('name')->get()->map(fn (Product $p) => [
+        $menu = Product::active()->with('category')->orderBy('name')->get()->map(fn (Product $p) => [
             'id' => $p->id,
+            'category_id' => $p->category_id,
+            'category' => $p->category?->name,
             'name' => $p->name,
             'price' => $p->price,
             'available' => $p->stock > 0,

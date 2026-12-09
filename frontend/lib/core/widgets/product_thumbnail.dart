@@ -21,6 +21,11 @@ class ProductThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.5);
+    final targetCacheWidth = width != null && width!.isFinite
+        ? (width! * dpr).round().clamp(64, 360)
+        : 360;
+
     final fallback = Center(
       child: Icon(
         Icons.local_cafe_rounded,
@@ -40,6 +45,7 @@ class ProductThumbnail extends StatelessWidget {
                 imagePath!,
                 width: width,
                 height: height,
+                cacheWidth: targetCacheWidth,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => fallback,
               )

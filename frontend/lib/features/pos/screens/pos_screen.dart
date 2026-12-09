@@ -46,10 +46,7 @@ class _PosScreenState extends State<PosScreen> {
     );
   }
 
-  Widget _buildCatalogArea(
-    BuildContext context, {
-    required int crossAxisCount,
-  }) {
+  Widget _buildCatalogArea(BuildContext context) {
     final productProvider = context.watch<ProductProvider>();
     final posProvider = context.watch<PosProvider>();
     final query = posProvider.searchQuery.toLowerCase();
@@ -77,7 +74,6 @@ class _PosScreenState extends State<PosScreen> {
             isLoading: productProvider.isLoading,
             errorMessage: productProvider.errorMessage,
             products: filteredProducts,
-            crossAxisCount: crossAxisCount,
             posProvider: posProvider,
           ),
         ),
@@ -94,7 +90,7 @@ class _PosScreenState extends State<PosScreen> {
         children: [
           Padding(
             padding: EdgeInsets.only(bottom: pos.totalItems > 0 ? 84 : 0),
-            child: _buildCatalogArea(context, crossAxisCount: 2),
+            child: _buildCatalogArea(context),
           ),
           if (pos.totalItems > 0)
             Positioned(
@@ -111,11 +107,11 @@ class _PosScreenState extends State<PosScreen> {
       ),
       landscape: Row(
         children: [
-          Expanded(
-            flex: 65,
-            child: _buildCatalogArea(context, crossAxisCount: 4),
+          Expanded(child: _buildCatalogArea(context)),
+          const SizedBox(
+            width: ResponsiveLayout.sidePanelWidth,
+            child: OrderCartPanel(),
           ),
-          const SizedBox(width: 340, child: OrderCartPanel()),
         ],
       ),
     );
@@ -178,36 +174,40 @@ class _CategoryFilterRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-      child: Row(
-        children: MenuCategory.values.map((category) {
-          final isSelected = category == selected;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(category.label),
-              selected: isSelected,
-              onSelected: (_) => onSelected(category),
-              selectedColor: AppColors.primaryLight,
-              backgroundColor: AppColors.surface,
-              showCheckmark: false,
-              side: BorderSide(
-                color: isSelected ? AppColors.primary : AppColors.border,
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+        child: Row(
+          children: MenuCategory.values.map((category) {
+            final isSelected = category == selected;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(category.label),
+                selected: isSelected,
+                onSelected: (_) => onSelected(category),
+                selectedColor: AppColors.primaryLight,
+                backgroundColor: AppColors.surface,
+                showCheckmark: false,
+                side: BorderSide(
+                  color: isSelected ? AppColors.primary : AppColors.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                labelStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected
+                      ? AppColors.primaryDark
+                      : AppColors.textSecondary,
+                ),
               ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              labelStyle: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: isSelected
-                    ? AppColors.primaryDark
-                    : AppColors.textSecondary,
-              ),
-            ),
-          );
-        }).toList(),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -252,14 +252,12 @@ class _CatalogContent extends StatelessWidget {
     required this.isLoading,
     required this.errorMessage,
     required this.products,
-    required this.crossAxisCount,
     required this.posProvider,
   });
 
   final bool isLoading;
   final String? errorMessage;
   final List<ProductModel> products;
-  final int crossAxisCount;
   final PosProvider posProvider;
 
   @override
@@ -278,26 +276,33 @@ class _CatalogContent extends StatelessWidget {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.82,
-      ),
-      itemCount: products.length,
-      itemBuilder: (context, index) {
-        final product = products[index];
-        final cartMatch = posProvider.cart.where(
-          (e) => e.product.id == product.id,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = ResponsiveLayout.calculateGridColumns(
+          constraints.maxWidth,
         );
-        final qty = cartMatch.isEmpty ? 0 : cartMatch.first.quantity;
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: ResponsiveLayout.gridTileExtent,
+          ),
+          itemCount: products.length,
+          itemBuilder: (context, index) {
+            final product = products[index];
+            final cartMatch = posProvider.cart.where(
+              (e) => e.product.id == product.id,
+            );
+            final qty = cartMatch.isEmpty ? 0 : cartMatch.first.quantity;
 
-        return ProductGridCard(
-          product: product,
-          quantityInCart: qty,
-          onAdd: () => posProvider.addToCart(product),
+            return ProductGridCard(
+              product: product,
+              quantityInCart: qty,
+              onAdd: () => posProvider.addToCart(product),
+            );
+          },
         );
       },
     );

@@ -5,16 +5,26 @@ import '../data/models/product_model.dart';
 import '../data/models/public_order_model.dart';
 import '../data/models/transaction_model.dart';
 import '../data/services/api_service.dart';
+import '../data/services/product_category_store.dart';
 
 /// Mengelola katalog publik, keranjang, dan pelacakan nomor pesanan pelanggan.
 class CustomerProvider extends ChangeNotifier {
-  CustomerProvider({ApiService? apiService})
-    : _apiService = apiService ?? ApiService();
+  CustomerProvider({
+    ApiService? apiService,
+    ProductCategoryStore? categoryStore,
+  }) : _apiService = apiService ?? ApiService(),
+       _categoryStore = categoryStore ?? ProductCategoryStore.instance;
 
   static const List<ProductModel> _demoMenu = [
     ProductModel(id: 1, name: 'Kopi Susu Aren', price: 18000, stock: 99),
     ProductModel(id: 2, name: 'Indomie Special Telur', price: 16000, stock: 99),
-    ProductModel(id: 3, name: 'Roti Bakar Coklat Keju', price: 20000, stock: 99),
+    ProductModel(
+      id: 3,
+      name: 'Roti Bakar Coklat Keju',
+      categoryName: 'Makanan',
+      price: 20000,
+      stock: 99,
+    ),
     ProductModel(id: 4, name: 'Es Teh Manis Jumbo', price: 8000, stock: 99),
     ProductModel(id: 5, name: 'Pisang Goreng Crispy', price: 15000, stock: 99),
     ProductModel(id: 6, name: 'Kopi Tubruk Gayo', price: 14000, stock: 99),
@@ -23,6 +33,7 @@ class CustomerProvider extends ChangeNotifier {
   ];
 
   final ApiService _apiService;
+  final ProductCategoryStore _categoryStore;
 
   List<ProductModel> _menu = [];
   final List<CartItemModel> _cart = [];
@@ -80,7 +91,9 @@ class CustomerProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _menu = await _apiService.fetchPublicMenu();
+      await _categoryStore.ensureLoaded();
+      final fetched = await _apiService.fetchPublicMenu();
+      _menu = fetched.map(_categoryStore.applyIfMissing).toList();
       _isDemoMode = false;
     } catch (e) {
       _menu = List.of(_demoMenu);

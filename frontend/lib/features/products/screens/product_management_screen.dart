@@ -1,0 +1,452 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../core/widgets/product_thumbnail.dart';
+import '../../../data/models/product_model.dart';
+import '../../../providers/product_provider.dart';
+
+/// Halaman manajemen katalog menu dan stok produk (Admin).
+class ProductManagementScreen extends StatefulWidget {
+  const ProductManagementScreen({super.key, this.onBackToMenu});
+
+  final VoidCallback? onBackToMenu;
+
+  @override
+  State<ProductManagementScreen> createState() =>
+      _ProductManagementScreenState();
+}
+
+class _ProductManagementScreenState extends State<ProductManagementScreen> {
+  StockFilter _filter = StockFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<ProductProvider>().loadProducts(includeInactive: true);
+      }
+    });
+  }
+
+  Future<void> _onFilterChanged(StockFilter next) async {
+    setState(() => _filter = next);
+    final provider = context.read<ProductProvider>();
+    if (next == StockFilter.lowStock) {
+      await provider.loadLowStockProducts();
+    } else {
+      await provider.loadProducts(includeInactive: true);
+    }
+  }
+
+  Future<void> _showProductForm(
+    BuildContext context, {
+    ProductModel? existing,
+  }) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => _ProductFormDialog(existing: existing),
+    );
+  }
+
+  Future<void> _confirmDeactivate(
+    BuildContext context,
+    ProductModel product,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nonaktifkan Menu'),
+        content: Text(
+          'Nonaktifkan "${product.name}"? Riwayat transaksi lama tetap aman tersimpan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Nonaktifkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await context.read<ProductProvider>().removeProduct(product.id);
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('${product.name} dinonaktifkan')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Gagal menonaktifkan: $e'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ProductProvider>();
+
+    final displayedProducts = switch (_filter) {
+      StockFilter.all => provider.activeProducts,
+      StockFilter.lowStock => provider.lowStockProducts,
+      StockFilter.inactive =>
+        provider.products.where((p) => !p.isActive).toList(),
+    };
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: widget.onBackToMenu != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Kembali ke Menu',
+                onPressed: widget.onBackToMenu,
+              )
+            : null,
+        title: const Text('Kelola Menu & Stok'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              onPressed: () => _showProductForm(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Tambah'),
+            ),
+          ),
+        ],
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 860),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    _FilterChipItem(
+                      label: 'Aktif',
+                      selected: _filter == StockFilter.all,
+                      onSelected: () => _onFilterChanged(StockFilter.all),
+                    ),
+                    const SizedBox(width: 8),
+                    _FilterChipItem(
+                      label: 'Stok Menipis',
+                      selected: _filter == StockFilter.lowStock,
+                      onSelected: () => _onFilterChanged(StockFilter.lowStock),
+                    ),
+                    const SizedBox(width: 8),
+                    _FilterChipItem(
+                      label: 'Nonaktif',
+                      selected: _filter == StockFilter.inactive,
+                      onSelected: () => _onFilterChanged(StockFilter.inactive),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: provider.isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : displayedProducts.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Tidak ada menu pada filter ini',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: displayedProducts.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final product = displayedProducts[index];
+                          return _ProductListItem(
+                            product: product,
+                            onEdit: () =>
+                                _showProductForm(context, existing: product),
+                            onDelete: () =>
+                                _confirmDeactivate(context, product),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChipItem extends StatelessWidget {
+  const _FilterChipItem({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      selectedColor: AppColors.primaryLight,
+      backgroundColor: AppColors.surface,
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        color: selected ? AppColors.primaryDark : AppColors.textSecondary,
+      ),
+      side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      showCheckmark: false,
+    );
+  }
+}
+
+class _ProductListItem extends StatelessWidget {
+  const _ProductListItem({
+    required this.product,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final ProductModel product;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        leading: ProductThumbnail(
+          imagePath: product.resolvedAssetImage,
+          width: 50,
+          height: 50,
+          borderRadius: 10,
+          iconSize: 24,
+        ),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                product.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (!product.isActive)
+              Container(
+                margin: const EdgeInsets.only(left: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.dangerSurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Nonaktif',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        subtitle: Text(
+          '${CurrencyFormatter.format(product.price)} • Stok: ${product.stock}',
+          style: TextStyle(
+            color: product.stock <= 5
+                ? AppColors.warning
+                : AppColors.textSecondary,
+          ),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.textPrimary,
+              ),
+              onPressed: onEdit,
+            ),
+            if (product.isActive)
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                onPressed: onDelete,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductFormDialog extends StatefulWidget {
+  const _ProductFormDialog({this.existing});
+
+  final ProductModel? existing;
+
+  @override
+  State<_ProductFormDialog> createState() => _ProductFormDialogState();
+}
+
+class _ProductFormDialogState extends State<_ProductFormDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _priceCtrl;
+  late final TextEditingController _stockCtrl;
+  late bool _isActive;
+  bool _saving = false;
+
+  bool get _isEditing => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    _nameCtrl = TextEditingController(text: existing?.name ?? '');
+    _priceCtrl = TextEditingController(
+      text: existing != null ? existing.price.toString() : '',
+    );
+    _stockCtrl = TextEditingController(
+      text: existing != null ? existing.stock.toString() : '',
+    );
+    _isActive = existing?.isActive ?? true;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _priceCtrl.dispose();
+    _stockCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _validateNonNegativeInt(String? value, String errorMessage) {
+    final parsed = int.tryParse(value ?? '');
+    if (parsed == null || parsed < 0) {
+      return errorMessage;
+    }
+    return null;
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _saving = true);
+    final provider = context.read<ProductProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final existing = widget.existing;
+
+    final payload = ProductModel(
+      id: existing?.id ?? 0,
+      categoryId: existing?.categoryId,
+      name: _nameCtrl.text.trim(),
+      price: int.parse(_priceCtrl.text),
+      stock: int.parse(_stockCtrl.text),
+      isActive: _isActive,
+      imageUrl: existing?.imageUrl,
+    );
+
+    try {
+      if (existing == null) {
+        await provider.addProduct(payload);
+      } else {
+        await provider.editProduct(existing.id, payload);
+      }
+      if (mounted) {
+        navigator.pop();
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            existing == null
+                ? 'Menu berhasil ditambahkan'
+                : 'Menu berhasil diperbarui',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+      messenger.showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_isEditing ? 'Edit Menu' : 'Tambah Menu'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(labelText: 'Nama Menu'),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _priceCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Harga (Rp)'),
+              validator: (v) => _validateNonNegativeInt(v, 'Harga tidak valid'),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _stockCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Stok'),
+              validator: (v) => _validateNonNegativeInt(v, 'Stok tidak valid'),
+            ),
+            if (_isEditing) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Menu Aktif'),
+                value: _isActive,
+                onChanged: (v) => setState(() => _isActive = v),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+        ),
+      ],
+    );
+  }
+}

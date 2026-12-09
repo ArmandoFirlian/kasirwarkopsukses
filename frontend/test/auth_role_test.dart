@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kasir_warkop_mobile/core/constants/api_constants.dart';
 import 'package:kasir_warkop_mobile/data/models/daily_report_model.dart';
 import 'package:kasir_warkop_mobile/data/models/product_model.dart';
 import 'package:kasir_warkop_mobile/data/models/transaction_model.dart';
@@ -542,5 +543,32 @@ void main() {
     expect(find.text('WS-889900'), findsOneWidget);
 
     await tester.binding.setSurfaceSize(null);
+  });
+
+  test('ApiConstants.resolveBaseUrl respects overrideUrl and local defaults', () {
+    expect(
+      ApiConstants.resolveBaseUrl(
+        overrideUrl: 'https://api.warkopsukses.com/api/v1///',
+        isWeb: false,
+        platform: TargetPlatform.android,
+      ),
+      'https://api.warkopsukses.com/api/v1',
+    );
+    expect(
+      ApiConstants.resolveBaseUrl(
+        overrideUrl: '',
+        isWeb: false,
+        platform: TargetPlatform.android,
+      ),
+      'http://10.0.2.2:8000/api/v1',
+    );
+    expect(
+      ApiConstants.resolveBaseUrl(
+        overrideUrl: '',
+        isWeb: true,
+        platform: TargetPlatform.android,
+      ),
+      'http://127.0.0.1:8000/api/v1',
+    );
   });
 }

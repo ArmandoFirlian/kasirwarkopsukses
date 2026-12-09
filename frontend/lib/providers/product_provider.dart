@@ -2,14 +2,18 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/product_model.dart';
 import '../data/services/api_service.dart';
+import '../data/services/product_category_store.dart';
 
 /// Filter katalog manajemen stok admin.
 enum StockFilter { all, lowStock, inactive }
 
 /// Mengelola daftar produk serta operasi CRUD dan fallback mode demo offline.
 class ProductProvider extends ChangeNotifier {
-  ProductProvider({ApiService? apiService})
-    : _apiService = apiService ?? ApiService();
+  ProductProvider({
+    ApiService? apiService,
+    ProductCategoryStore? categoryStore,
+  }) : _apiService = apiService ?? ApiService(),
+       _categoryStore = categoryStore ?? ProductCategoryStore.instance;
 
   static const List<ProductModel> _demoProducts = [
     ProductModel(id: 1, name: 'Kopi Susu Aren', price: 18000, stock: 24),
@@ -29,6 +33,9 @@ class ProductProvider extends ChangeNotifier {
   ];
 
   final ApiService _apiService;
+  final ProductCategoryStore _categoryStore;
+  Map<MenuCategory, int> _backendCategoryIds = const {};
+  bool _categoriesChecked = false;
   List<ProductModel> _products = [];
   List<ProductModel> _lowStockProducts = [];
   bool _isLoading = false;
@@ -50,9 +57,15 @@ class ProductProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _products = await _apiService.fetchProducts(
+      await _categoryStore.ensureLoaded();
+      if (!_categoriesChecked) {
+        _backendCategoryIds = await _apiService.fetchCategoryIds();
+        _categoriesChecked = true;
+      }
+      final fetched = await _apiService.fetchProducts(
         includeInactive: includeInactive,
       );
+      _products = fetched.map(_categoryStore.applyIfMissing).toList();
       _lowStockProducts = _products
           .where((p) => p.isActive && p.stock <= 5)
           .toList();
@@ -82,7 +95,9 @@ class ProductProvider extends ChangeNotifier {
     }
 
     try {
-      _lowStockProducts = await _apiService.fetchLowStockProducts();
+      await _categoryStore.ensureLoaded();
+      final fetched = await _apiService.fetchLowStockProducts();
+      _lowStockProducts = fetched.map(_categoryStore.applyIfMissing).toList();
       notifyListeners();
     } on UnauthorizedException catch (e) {
       _errorMessage = e.message;
@@ -95,32 +110,98 @@ class ProductProvider extends ChangeNotifier {
     }
   }
 
+  int? _resolveBackendCategoryId(ProductModel product) {
+    final desired = product.resolvedCategory;
+    return _backendCategoryIds[desired];
+  }
+
   Future<void> addProduct(ProductModel product) async {
+    final chosenLabel = product.categoryName ?? product.resolvedCategory.label;
     if (_isDemoMode) {
       final nextId =
           (_products.isEmpty
               ? 0
               : _products.map((p) => p.id).reduce((a, b) => a > b ? a : b)) +
           1;
-      _products = [..._products, product.copyWith(id: nextId)];
+      final savedDemo = product.copyWith(id: nextId, categoryName: chosenLabel);
+      await _categoryStore.saveCategory(
+        productId: nextId,
+        productName: savedDemo.name,
+        categoryLabel: chosenLabel,
+      );
+      _products = [..._products, savedDemo];
       notifyListeners();
       return;
     }
-    final created = await _apiService.createProduct(product);
-    _products = [..._products, created];
+
+    if (!_categoriesChecked) {
+      _backendCategoryIds = await _apiService.fetchCategoryIds();
+      _categoriesChecked = true;
+    }
+    final backendCatId = _resolveBackendCategoryId(product);
+    final requestPayload = ProductModel(
+      id: product.id,
+      categoryId: backendCatId,
+      categoryName: chosenLabel,
+      name: product.name,
+      price: product.price,
+      stock: product.stock,
+      isActive: product.isActive,
+      imageUrl: product.imageUrl,
+    );
+
+    final created = await _apiService.createProduct(requestPayload);
+    await _categoryStore.saveCategory(
+      productId: created.id,
+      productName: created.name,
+      categoryLabel: chosenLabel,
+    );
+    final enriched = _categoryStore.applyIfMissing(created);
+    _products = [..._products, enriched];
     notifyListeners();
   }
 
   Future<void> editProduct(int id, ProductModel product) async {
+    final chosenLabel = product.categoryName ?? product.resolvedCategory.label;
     if (_isDemoMode) {
-      _products = _products
-          .map((p) => p.id == id ? product.copyWith(id: id) : p)
-          .toList();
+      final savedDemo = product.copyWith(id: id, categoryName: chosenLabel);
+      await _categoryStore.saveCategory(
+        productId: id,
+        productName: savedDemo.name,
+        categoryLabel: chosenLabel,
+      );
+      _products = _products.map((p) => p.id == id ? savedDemo : p).toList();
       notifyListeners();
       return;
     }
-    final updated = await _apiService.updateProduct(id, product);
-    _products = _products.map((p) => p.id == id ? updated : p).toList();
+
+    if (!_categoriesChecked) {
+      _backendCategoryIds = await _apiService.fetchCategoryIds();
+      _categoriesChecked = true;
+    }
+    final backendCatId = _resolveBackendCategoryId(product);
+    final requestPayload = ProductModel(
+      id: id,
+      categoryId: backendCatId,
+      categoryName: chosenLabel,
+      name: product.name,
+      price: product.price,
+      stock: product.stock,
+      isActive: product.isActive,
+      imageUrl: product.imageUrl,
+    );
+
+    final updated = await _apiService.updateProduct(id, requestPayload);
+    await _categoryStore.saveCategory(
+      productId: updated.id,
+      productName: updated.name,
+      categoryLabel: chosenLabel,
+    );
+    final enriched =
+        updated.categoryName != null && updated.categoryName!.trim().isNotEmpty
+        ? updated
+        : updated.copyWith(categoryName: chosenLabel);
+    _products = _products.map((p) => p.id == id ? enriched : p).toList();
     notifyListeners();
   }
 

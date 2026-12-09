@@ -12,8 +12,10 @@ import 'package:kasir_warkop_mobile/data/models/product_model.dart';
 import 'package:kasir_warkop_mobile/data/models/transaction_model.dart';
 import 'package:kasir_warkop_mobile/data/services/api_service.dart';
 import 'package:kasir_warkop_mobile/data/services/auth_service.dart';
+import 'package:kasir_warkop_mobile/data/services/product_category_store.dart';
 import 'package:kasir_warkop_mobile/features/auth/screens/login_screen.dart';
 import 'package:kasir_warkop_mobile/features/customer/screens/customer_shell_screen.dart';
+import 'package:kasir_warkop_mobile/features/products/screens/product_management_screen.dart';
 import 'package:kasir_warkop_mobile/features/shell/pos_shell_screen.dart';
 import 'package:kasir_warkop_mobile/providers/auth_provider.dart';
 import 'package:kasir_warkop_mobile/providers/customer_provider.dart';
@@ -684,6 +686,78 @@ void main() {
       expect(find.text('WS-777888'), findsOneWidget);
 
       await tester.binding.setSurfaceSize(null);
+    },
+  );
+
+  testWidgets(
+    'ProductManagementScreen allows adding menu with Kategori dropdown',
+    (WidgetTester tester) async {
+      Map<String, dynamic>? sentPayload;
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/categories')) {
+          return http.Response(jsonEncode({'message': 'Not Found'}), 404);
+        }
+        if (request.method == 'POST' && request.url.path.endsWith('/products')) {
+          sentPayload = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 99,
+                'category_id': null,
+                'name': sentPayload!['name'],
+                'price': sentPayload!['price'],
+                'stock': sentPayload!['stock'],
+                'is_active': true,
+              },
+            }),
+            201,
+          );
+        }
+        return http.Response(jsonEncode({'data': []}), 200);
+      });
+
+      final store = ProductCategoryStore();
+      final provider = ProductProvider(
+        apiService: ApiService(client: mockClient),
+        categoryStore: store,
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ProductProvider>.value(
+          value: provider,
+          child: const MaterialApp(home: ProductManagementScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tambah'));
+      await tester.pumpAndSettle();
+
+      // Default dropdown kategori adalah Makanan, ubah ke Minuman lalu kembali ke Makanan
+      expect(find.text('Kategori'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButton<MenuCategory>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Minuman').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButton<MenuCategory>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Makanan').last);
+      await tester.pumpAndSettle();
+
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Seblak Spesial');
+      await tester.enterText(fields.at(1), '18000');
+      await tester.enterText(fields.at(2), '15');
+
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      expect(sentPayload?['name'], 'Seblak Spesial');
+      expect(sentPayload?.containsKey('category_id'), isFalse);
+      expect(provider.products, hasLength(1));
+      expect(provider.products.first.resolvedCategory, MenuCategory.food);
+      expect(find.textContaining('Makanan • Rp 18.000 • Stok: 15'), findsOneWidget);
     },
   );
 

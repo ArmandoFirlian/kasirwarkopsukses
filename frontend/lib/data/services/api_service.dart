@@ -75,6 +75,42 @@ class ApiService {
     throw Exception(errorMsg);
   }
 
+  /// Mengambil peta kategori (`Makanan` / `Minuman` -> `id`) dari `/api/v1/categories`
+  /// apabila endpoint kategori sudah tersedia di backend.
+  Future<Map<MenuCategory, int>> fetchCategoryIds() async {
+    try {
+      final response = await _client.get(
+        Uri.parse(ApiConstants.categories),
+        headers: _headers,
+      );
+      if (response.statusCode != 200 || response.body.isEmpty) {
+        return const {};
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return const {};
+      final rawList = decoded['data'];
+      if (rawList is! List) return const {};
+
+      final result = <MenuCategory, int>{};
+      for (final item in rawList) {
+        if (item is! Map) continue;
+        final id = (item['id'] as num?)?.toInt();
+        final label = (item['name'] ?? item['slug'] ?? '')
+            .toString()
+            .toLowerCase();
+        if (id == null) continue;
+        if (label.contains('makan') || label.contains('food')) {
+          result.putIfAbsent(MenuCategory.food, () => id);
+        } else if (label.contains('minum') || label.contains('drink')) {
+          result.putIfAbsent(MenuCategory.drink, () => id);
+        }
+      }
+      return result;
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Mengambil daftar produk dari `/api/v1/products`.
   Future<List<ProductModel>> fetchProducts({
     bool includeInactive = false,

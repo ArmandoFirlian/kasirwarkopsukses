@@ -28,14 +28,18 @@ class TransactionController extends Controller
             (int) $data['pay_amount'],
             $data['payment_method'],
             $request->user()->id,
+            $data['client_ref'] ?? null,
         );
+
+        $isNew = $transaction->wasRecentlyCreated;
 
         return ApiResponse::success(
             new TransactionResource($transaction),
-            'Transaksi berhasil diproses',
-            201
+            $isNew ? 'Transaksi berhasil diproses' : 'Transaksi sudah tercatat sebelumnya',
+            $isNew ? 201 : 200
         );
     }
+    
 
     public function index(IndexTransactionRequest $request)
     {

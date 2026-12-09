@@ -64,4 +64,28 @@ class PosTransactionTest extends TestCase
 
         $this->getJson('/api/v1/transactions')->assertOk();
     }
+
+    public function test_duplicate_client_ref_returns_existing_transaction_without_deducting_stock_twice(): void
+    {
+        $product = Product::factory()->create(['price' => 10000, 'stock' => 10]);
+        Sanctum::actingAs(User::factory()->kasir()->create());
+
+        $payload = [
+            'client_ref' => '550e8400-e29b-41d4-a716-446655440000',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'pay_amount' => 25000,
+            'payment_method' => 'cash',
+        ];
+
+        $first = $this->postJson('/api/v1/transactions', $payload)
+            ->assertStatus(201);
+
+        $second = $this->postJson('/api/v1/transactions', $payload)
+            ->assertStatus(200);
+
+        $this->assertSame($first->json('data.id'), $second->json('data.id'));
+        $this->assertSame($first->json('data.invoice_number'), $second->json('data.invoice_number'));
+        $this->assertSame(8, $product->fresh()->stock);
+        $this->assertSame(1, Transaction::count());
+    }
 }

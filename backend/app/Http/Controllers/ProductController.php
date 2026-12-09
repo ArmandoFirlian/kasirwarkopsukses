@@ -16,7 +16,7 @@ class ProductController extends Controller
     {
         Gate::authorize('viewAny', Product::class);
 
-        $query = Product::query()->orderBy('name');
+        $query = Product::query()->with('category')->orderBy('name');
 
         if (! ($request->user()->role === 'admin' && $request->boolean('include_inactive'))) {
             $query->active();
@@ -27,7 +27,7 @@ class ProductController extends Controller
 
     public function show(Request $request, int $id)
     {
-        $product = Product::findOrFail($id);
+        $product = Product::with('category')->findOrFail($id);
 
         if (! $product->is_active && $request->user()->role !== 'admin') {
             abort(404);
@@ -43,7 +43,7 @@ class ProductController extends Controller
         $product = Product::create($request->validated());
 
         return ApiResponse::success(
-            new ProductResource($product->fresh()),
+            new ProductResource($product->fresh('category')),
             'Menu berhasil ditambahkan',
             201
         );
@@ -58,7 +58,7 @@ class ProductController extends Controller
         $product->update($request->validated());
 
         return ApiResponse::success(
-            new ProductResource($product->fresh()),
+            new ProductResource($product->fresh('category')),
             'Menu berhasil diperbarui'
         );
     }
@@ -73,7 +73,7 @@ class ProductController extends Controller
         $product->update(['is_active' => false]);
 
         return ApiResponse::success(
-            new ProductResource($product->fresh()),
+            new ProductResource($product->fresh('category')),
             'Menu dinonaktifkan'
         );
     }
@@ -82,7 +82,7 @@ class ProductController extends Controller
     {
         Gate::authorize('create', Product::class);
 
-        $products = Product::active()->lowStock()->orderBy('stock')->get();
+        $products = Product::active()->lowStock()->with('category')->orderBy('stock')->get();
 
         return ApiResponse::success(ProductResource::collection($products));
     }

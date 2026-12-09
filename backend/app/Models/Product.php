@@ -11,7 +11,7 @@ class Product extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['category_id', 'name', 'price', 'stock', 'min_stock', 'is_active'];
+    protected $fillable = ['category_id', 'name', 'price', 'stock', 'min_stock', 'is_active', 'image_url'];
 
     protected function casts(): array
     {

@@ -272,6 +272,7 @@ class _ProductListItem extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         leading: ProductThumbnail(
           imagePath: product.resolvedAssetImage,
+          imageUrl: product.imageUrl,
           width: 50,
           height: 50,
           borderRadius: 10,
@@ -348,6 +349,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _priceCtrl;
   late final TextEditingController _stockCtrl;
+  late final TextEditingController _imageUrlCtrl;
   late MenuCategory _selectedCategory;
   late bool _isActive;
   bool _saving = false;
@@ -367,6 +369,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     _stockCtrl = TextEditingController(
       text: existing != null ? existing.stock.toString() : '',
     );
+    _imageUrlCtrl = TextEditingController(text: existing?.imageUrl ?? '');
     final initialCat = existing?.resolvedCategory;
     _selectedCategory = initialCat == MenuCategory.drink
         ? MenuCategory.drink
@@ -379,6 +382,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     _nameCtrl.dispose();
     _priceCtrl.dispose();
     _stockCtrl.dispose();
+    _imageUrlCtrl.dispose();
     super.dispose();
   }
 
@@ -397,6 +401,19 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     return null;
   }
 
+  String? _validateOptionalImageUrl(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > 255) return 'URL maksimal 255 karakter';
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return 'URL harus diawali http:// atau https://';
+    }
+    return null;
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -405,6 +422,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final existing = widget.existing;
+    final trimmedImageUrl = _imageUrlCtrl.text.trim();
 
     final payload = ProductModel(
       id: existing?.id ?? 0,
@@ -414,7 +432,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
       price: _parseNonNegativeInt(_priceCtrl.text)!,
       stock: _parseNonNegativeInt(_stockCtrl.text)!,
       isActive: _isActive,
-      imageUrl: existing?.imageUrl,
+      imageUrl: trimmedImageUrl.isEmpty ? null : trimmedImageUrl,
     );
 
     try {
@@ -517,6 +535,17 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
                   decoration: const InputDecoration(labelText: 'Stok'),
                   validator: (v) =>
                       _validateNonNegativeInt(v, 'Stok tidak valid'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _imageUrlCtrl,
+                  maxLines: 1,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'URL Gambar (Opsional)',
+                    hintText: 'https://contoh.com/foto-menu.jpg',
+                  ),
+                  validator: _validateOptionalImageUrl,
                 ),
                 if (_isEditing) ...[
                   const SizedBox(height: 8),

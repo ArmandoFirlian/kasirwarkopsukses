@@ -47,6 +47,7 @@ class ProductModel {
       name: json['name'] as String,
       price: (json['price'] as num).toInt(),
       stock: isAvailable ? 99 : 0,
+      imageUrl: json['image_url'] as String?,
       available: isAvailable,
     );
   }
@@ -86,6 +87,7 @@ class ProductModel {
     'vanilla': 'assets/images/menu/vanilla.jpg',
     'hazelnut': 'assets/images/menu/hazelnut.jpg',
     'banana': 'assets/images/menu/banana.jpg',
+    'ice banana milk': 'assets/images/menu/banana.jpg',
     'mount blanc': 'assets/images/menu/mount_blanc.jpg',
     'coklat clasic': 'assets/images/menu/coklat_clasic.jpg',
     'coklat susu': 'assets/images/menu/coklat_susu.jpg',

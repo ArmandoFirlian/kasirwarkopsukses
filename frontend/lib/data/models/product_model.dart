@@ -70,6 +70,27 @@ class ProductModel {
     return null;
   }
 
+  /// Pemetaan langsung nama menu persis ke foto produk studio berlatar putih polos.
+  static const Map<String, String> _exactAssetMap = {
+    'signature keycu': 'assets/images/menu/signature_keycu.jpg',
+    'amelcie': 'assets/images/menu/amelcie.jpg',
+    'gula aren': 'assets/images/menu/gula_aren.jpg',
+    'salted caramel': 'assets/images/menu/salted_caramel.jpg',
+    'roma': 'assets/images/menu/roma.jpg',
+    'coklat clasic': 'assets/images/menu/coklat_clasic.jpg',
+    'coklat susu': 'assets/images/menu/coklat_susu.jpg',
+    'coklat matcha': 'assets/images/menu/coklat_matcha.jpg',
+    'wedang tape': 'assets/images/menu/wedang_tape.jpg',
+    'wedang tape panas': 'assets/images/menu/wedang_tape.jpg',
+    'wedang jahe roti': 'assets/images/menu/wedang_jahe_roti.jpg',
+    'wedang jahe roti panas': 'assets/images/menu/wedang_jahe_roti.jpg',
+    'nasi telur sukses': 'assets/images/menu/nasi_telur_sukses.jpg',
+    'mie gongso': 'assets/images/menu/mie_gongso.jpg',
+    'pangsit ayam': 'assets/images/menu/pangsit_ayam.jpg',
+    'roti goreng': 'assets/images/menu/roti_goreng.jpg',
+    'pisang bakar warsus': 'assets/images/menu/pisang_bakar_warsus.jpg',
+  };
+
   /// Urutan prioritas pencocokan kata kunci ke gambar lokal di `assets/images/`.
   static const List<(List<String>, String)> _assetKeywordMap = [
     (['kopi susu', 'aren'], 'assets/images/kopi_susu_aren.jpg'),
@@ -186,7 +207,9 @@ class ProductModel {
   /// agar tetap tampil bergambar di mode demo maupun dari API Laravel.
   String? get resolvedAssetImage {
     if (imageAsset != null) return imageAsset;
-    final lower = name.toLowerCase();
+    final lower = name.trim().toLowerCase();
+    final exact = _exactAssetMap[lower];
+    if (exact != null) return exact;
     for (final (keywords, assetPath) in _assetKeywordMap) {
       if (keywords.any(lower.contains)) {
         return assetPath;

@@ -76,8 +76,44 @@ class _KasirWarkopAppState extends State<KasirWarkopApp> {
         home: Consumer<AuthProvider>(
           builder: (context, auth, _) {
             return switch (auth.status) {
-              AuthStatus.unknown => const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
+              AuthStatus.unknown => Scaffold(
+                backgroundColor: const Color(0xFFF8F9FB),
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: Image.asset(
+                          'assets/images/app_logo.png',
+                          width: 92,
+                          height: 92,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.coffee,
+                            size: 64,
+                            color: Color(0xFF4F46E5),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Kasir Warkop Sukses',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               AuthStatus.authenticated => const PosShellScreen(),
               AuthStatus.customer => const CustomerShellScreen(),

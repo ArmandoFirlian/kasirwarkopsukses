@@ -20,6 +20,7 @@ class ProductManagementScreen extends StatefulWidget {
 
 class _ProductManagementScreenState extends State<ProductManagementScreen> {
   StockFilter _filter = StockFilter.all;
+  MenuCategory _categoryFilter = MenuCategory.all;
 
   @override
   void initState() {
@@ -99,12 +100,17 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ProductProvider>();
 
-    final displayedProducts = switch (_filter) {
+    final baseProducts = switch (_filter) {
       StockFilter.all => provider.activeProducts,
       StockFilter.lowStock => provider.lowStockProducts,
       StockFilter.inactive =>
         provider.products.where((p) => !p.isActive).toList(),
     };
+    final displayedProducts = _categoryFilter == MenuCategory.all
+        ? baseProducts
+        : baseProducts
+            .where((p) => p.resolvedCategory == _categoryFilter)
+            .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -133,28 +139,54 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
           constraints: const BoxConstraints(maxWidth: 860),
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Row(
-                  children: [
-                    _FilterChipItem(
-                      label: 'Aktif',
-                      selected: _filter == StockFilter.all,
-                      onSelected: () => _onFilterChanged(StockFilter.all),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChipItem(
-                      label: 'Stok Menipis',
-                      selected: _filter == StockFilter.lowStock,
-                      onSelected: () => _onFilterChanged(StockFilter.lowStock),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChipItem(
-                      label: 'Nonaktif',
-                      selected: _filter == StockFilter.inactive,
-                      onSelected: () => _onFilterChanged(StockFilter.inactive),
-                    ),
-                  ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Row(
+                    children: [
+                      _FilterChipItem(
+                        label: 'Aktif',
+                        selected: _filter == StockFilter.all,
+                        onSelected: () => _onFilterChanged(StockFilter.all),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipItem(
+                        label: 'Stok Menipis',
+                        selected: _filter == StockFilter.lowStock,
+                        onSelected: () =>
+                            _onFilterChanged(StockFilter.lowStock),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipItem(
+                        label: 'Nonaktif',
+                        selected: _filter == StockFilter.inactive,
+                        onSelected: () =>
+                            _onFilterChanged(StockFilter.inactive),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+                  child: Row(
+                    children: MenuCategory.values.map((category) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _FilterChipItem(
+                          label: category.label,
+                          selected: _categoryFilter == category,
+                          onSelected: () =>
+                              setState(() => _categoryFilter = category),
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
               Expanded(
@@ -240,6 +272,7 @@ class _ProductListItem extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         leading: ProductThumbnail(
           imagePath: product.resolvedAssetImage,
+          imageUrl: product.imageUrl,
           width: 50,
           height: 50,
           borderRadius: 10,
@@ -316,6 +349,7 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _priceCtrl;
   late final TextEditingController _stockCtrl;
+  late final TextEditingController _imageUrlCtrl;
   late MenuCategory _selectedCategory;
   late bool _isActive;
   bool _saving = false;
@@ -328,11 +362,14 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     final existing = widget.existing;
     _nameCtrl = TextEditingController(text: existing?.name ?? '');
     _priceCtrl = TextEditingController(
-      text: existing != null ? existing.price.toString() : '',
+      text: existing != null
+          ? CurrencyFormatter.formatNumber(existing.price)
+          : '',
     );
     _stockCtrl = TextEditingController(
       text: existing != null ? existing.stock.toString() : '',
     );
+    _imageUrlCtrl = TextEditingController(text: existing?.imageUrl ?? '');
     final initialCat = existing?.resolvedCategory;
     _selectedCategory = initialCat == MenuCategory.drink
         ? MenuCategory.drink
@@ -345,13 +382,34 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     _nameCtrl.dispose();
     _priceCtrl.dispose();
     _stockCtrl.dispose();
+    _imageUrlCtrl.dispose();
     super.dispose();
   }
 
+  int? _parseNonNegativeInt(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
+    final parsed = int.tryParse(digits);
+    if (parsed == null || parsed < 0) return null;
+    return parsed;
+  }
+
   String? _validateNonNegativeInt(String? value, String errorMessage) {
-    final parsed = int.tryParse(value ?? '');
-    if (parsed == null || parsed < 0) {
+    if (_parseNonNegativeInt(value) == null) {
       return errorMessage;
+    }
+    return null;
+  }
+
+  String? _validateOptionalImageUrl(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > 255) return 'URL maksimal 255 karakter';
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      return 'URL harus diawali http:// atau https://';
     }
     return null;
   }
@@ -364,16 +422,17 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final existing = widget.existing;
+    final trimmedImageUrl = _imageUrlCtrl.text.trim();
 
     final payload = ProductModel(
       id: existing?.id ?? 0,
       categoryId: existing?.categoryId,
       categoryName: _selectedCategory.label,
       name: _nameCtrl.text.trim(),
-      price: int.parse(_priceCtrl.text),
-      stock: int.parse(_stockCtrl.text),
+      price: _parseNonNegativeInt(_priceCtrl.text)!,
+      stock: _parseNonNegativeInt(_stockCtrl.text)!,
       isActive: _isActive,
-      imageUrl: existing?.imageUrl,
+      imageUrl: trimmedImageUrl.isEmpty ? null : trimmedImageUrl,
     );
 
     try {
@@ -406,75 +465,100 @@ class _ProductFormDialogState extends State<_ProductFormDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(_isEditing ? 'Edit Menu' : 'Tambah Menu'),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Nama Menu'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-            ),
-            const SizedBox(height: 12),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Kategori',
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 4,
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _nameCtrl,
+                  maxLines: 1,
+                  decoration: const InputDecoration(labelText: 'Nama Menu'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
                 ),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<MenuCategory>(
-                  value: _selectedCategory,
-                  isExpanded: true,
-                  borderRadius: BorderRadius.circular(12),
-                  items: const [
-                    DropdownMenuItem(
-                      value: MenuCategory.food,
-                      child: Text('Makanan'),
+                const SizedBox(height: 12),
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Kategori',
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
                     ),
-                    DropdownMenuItem(
-                      value: MenuCategory.drink,
-                      child: Text('Minuman'),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<MenuCategory>(
+                      value: _selectedCategory,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(12),
+                      items: const [
+                        DropdownMenuItem(
+                          value: MenuCategory.food,
+                          child: Text('Makanan'),
+                        ),
+                        DropdownMenuItem(
+                          value: MenuCategory.drink,
+                          child: Text('Minuman'),
+                        ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (val) {
+                              if (val != null) {
+                                setState(() => _selectedCategory = val);
+                              }
+                            },
                     ),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (val) {
-                          if (val != null) {
-                            setState(() => _selectedCategory = val);
-                          }
-                        },
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _priceCtrl,
+                  maxLines: 1,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [ThousandsSeparatorInputFormatter()],
+                  decoration: const InputDecoration(
+                    labelText: 'Harga (Rp)',
+                    hintText: 'Contoh: 15.000',
+                  ),
+                  validator: (v) =>
+                      _validateNonNegativeInt(v, 'Harga tidak valid'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _stockCtrl,
+                  maxLines: 1,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Stok'),
+                  validator: (v) =>
+                      _validateNonNegativeInt(v, 'Stok tidak valid'),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _imageUrlCtrl,
+                  maxLines: 1,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'URL Gambar (Opsional)',
+                    hintText: 'https://contoh.com/foto-menu.jpg',
+                  ),
+                  validator: _validateOptionalImageUrl,
+                ),
+                if (_isEditing) ...[
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Menu Aktif'),
+                    value: _isActive,
+                    onChanged: (v) => setState(() => _isActive = v),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _priceCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Harga (Rp)'),
-              validator: (v) => _validateNonNegativeInt(v, 'Harga tidak valid'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _stockCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Stok'),
-              validator: (v) => _validateNonNegativeInt(v, 'Stok tidak valid'),
-            ),
-            if (_isEditing) ...[
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Menu Aktif'),
-                value: _isActive,
-                onChanged: (v) => setState(() => _isActive = v),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
       actions: [

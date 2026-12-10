@@ -47,6 +47,7 @@ class ProductModel {
       name: json['name'] as String,
       price: (json['price'] as num).toInt(),
       stock: isAvailable ? 99 : 0,
+      imageUrl: json['image_url'] as String?,
       available: isAvailable,
     );
   }
@@ -69,6 +70,59 @@ class ProductModel {
     }
     return null;
   }
+
+  /// Pemetaan langsung nama menu persis ke foto produk studio berlatar putih polos.
+  static const Map<String, String> _exactAssetMap = {
+    'signature keycu': 'assets/images/menu/signature_keycu.jpg',
+    'amelcie': 'assets/images/menu/amelcie.jpg',
+    'red kiss': 'assets/images/menu/red_kiss.jpg',
+    'cinna-pine': 'assets/images/menu/cinna_pine.jpg',
+    'americano': 'assets/images/menu/americano.jpg',
+    'amestro': 'assets/images/menu/amestro.jpg',
+    'coffee latte': 'assets/images/menu/coffee_latte.jpg',
+    'coffe latte': 'assets/images/menu/coffee_latte.jpg',
+    'moccacino': 'assets/images/menu/moccacino.jpg',
+    'gula aren': 'assets/images/menu/gula_aren.jpg',
+    'salted caramel': 'assets/images/menu/salted_caramel.jpg',
+    'roma': 'assets/images/menu/roma.jpg',
+    'butterscotch': 'assets/images/menu/butterscotch.jpg',
+    'vanilla': 'assets/images/menu/vanilla.jpg',
+    'hazelnut': 'assets/images/menu/hazelnut.jpg',
+    'banana': 'assets/images/menu/banana.jpg',
+    'ice banana milk': 'assets/images/menu/banana.jpg',
+    'mount blanc': 'assets/images/menu/mount_blanc.jpg',
+    'coklat clasic': 'assets/images/menu/coklat_clasic.jpg',
+    'coklat susu': 'assets/images/menu/coklat_susu.jpg',
+    'coklat matcha': 'assets/images/menu/coklat_matcha.jpg',
+    'matcha': 'assets/images/menu/matcha.jpg',
+    'matcha cloud': 'assets/images/menu/matcha_cloud.jpg',
+    'red velvet': 'assets/images/menu/red_velvet.jpg',
+    'teh': 'assets/images/menu/teh.jpg',
+    'es teh': 'assets/images/menu/teh.jpg',
+    'es susu tape': 'assets/images/menu/es_susu_tape.jpg',
+    'ciggaretess signature': 'assets/images/menu/ciggaretess_signature.jpg',
+    'wedang tape': 'assets/images/menu/wedang_tape.jpg',
+    'wedang tape panas': 'assets/images/menu/wedang_tape_panas.jpg',
+    'wedang jahe roti': 'assets/images/menu/wedang_jahe_roti.jpg',
+    'wedang jahe roti panas': 'assets/images/menu/wedang_jahe_roti_panas.jpg',
+    'wedang jahe': 'assets/images/menu/wedang_jahe.jpg',
+    'wedang jahe abang': 'assets/images/menu/wedang_jahe_abang.jpg',
+    'wedang jahe susu': 'assets/images/menu/wedang_jahe_susu.jpg',
+    'wedang badeg': 'assets/images/menu/wedang_badeg.jpg',
+    'nasi telur sukses': 'assets/images/menu/nasi_telur_sukses.jpg',
+    'mie gongso': 'assets/images/menu/mie_gongso.jpg',
+    'mie kuah gongso': 'assets/images/menu/mie_kuah_gongso.jpg',
+    'nasi goreng keycu': 'assets/images/menu/nasi_goreng_keycu.jpg',
+    'nasi sambal matah': 'assets/images/menu/nasi_sambal_matah.jpg',
+    'omelet mie': 'assets/images/menu/omelet_mie.jpg',
+    'extra telur': 'assets/images/menu/extra_telur.jpg',
+    'pangsit ayam': 'assets/images/menu/pangsit_ayam.jpg',
+    'roti goreng': 'assets/images/menu/roti_goreng.jpg',
+    'pisang bakar warsus': 'assets/images/menu/pisang_bakar_warsus.jpg',
+    'french fries': 'assets/images/menu/french_fries.jpg',
+    'cheesecake': 'assets/images/menu/cheesecake.jpg',
+    'dimsum': 'assets/images/menu/dimsum.jpg',
+  };
 
   /// Urutan prioritas pencocokan kata kunci ke gambar lokal di `assets/images/`.
   static const List<(List<String>, String)> _assetKeywordMap = [
@@ -186,7 +240,9 @@ class ProductModel {
   /// agar tetap tampil bergambar di mode demo maupun dari API Laravel.
   String? get resolvedAssetImage {
     if (imageAsset != null) return imageAsset;
-    final lower = name.toLowerCase();
+    final lower = name.trim().toLowerCase();
+    final exact = _exactAssetMap[lower];
+    if (exact != null) return exact;
     for (final (keywords, assetPath) in _assetKeywordMap) {
       if (keywords.any(lower.contains)) {
         return assetPath;

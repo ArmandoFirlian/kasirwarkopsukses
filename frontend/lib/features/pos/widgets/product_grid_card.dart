@@ -49,6 +49,7 @@ class ProductGridCard extends StatelessWidget {
                     children: [
                       ProductThumbnail(
                         imagePath: product.resolvedAssetImage,
+                        imageUrl: product.imageUrl,
                         borderRadius: 12,
                         iconSize: 36,
                       ),

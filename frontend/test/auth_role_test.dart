@@ -748,16 +748,42 @@ void main() {
       final fields = find.byType(TextFormField);
       await tester.enterText(fields.at(0), 'Seblak Spesial');
       await tester.enterText(fields.at(1), '18000');
+      await tester.pump();
+      expect(find.text('18.000'), findsOneWidget);
       await tester.enterText(fields.at(2), '15');
+      await tester.enterText(fields.at(3), 'https://example.com/seblak.jpg');
 
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
 
       expect(sentPayload?['name'], 'Seblak Spesial');
+      expect(sentPayload?['price'], 18000);
+      expect(sentPayload?['image_url'], 'https://example.com/seblak.jpg');
       expect(sentPayload?.containsKey('category_id'), isFalse);
       expect(provider.products, hasLength(1));
       expect(provider.products.first.resolvedCategory, MenuCategory.food);
-      expect(find.textContaining('Makanan • Rp 18.000 • Stok: 15'), findsOneWidget);
+      expect(
+        const ProductModel(
+          id: 50,
+          name: 'Ice Banana Milk',
+          price: 19000,
+          stock: 10,
+        ).resolvedAssetImage,
+        'assets/images/menu/banana.jpg',
+      );
+      expect(
+        find.textContaining('Makanan • Rp 18.000 • Stok: 15'),
+        findsOneWidget,
+      );
+
+      // Filter kategori di halaman Kelola Menu & Stok memisahkan Makanan & Minuman
+      await tester.tap(find.text('Minuman'));
+      await tester.pumpAndSettle();
+      expect(find.text('Seblak Spesial'), findsNothing);
+
+      await tester.tap(find.text('Makanan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Seblak Spesial'), findsOneWidget);
     },
   );
 
